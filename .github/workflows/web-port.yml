@@ -3,7 +3,7 @@ name: WebAssembly Port
 on:
   push:
     branches:
-      - web-port/architecture
+      - main
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,9 @@ jobs:
       - name: Generar geometría de Mario requerida por el motor
         working-directory: web/engine/libsm64
         run: python3 import-mario-geo.py
+
+      - name: Validar catálogo español
+        run: python3 web/validate_localization.py
 
       - name: Traducir la interfaz de carga al español
         run: python3 web/patch_shell_es.py web/engine/soh/soh/web/shell.html
