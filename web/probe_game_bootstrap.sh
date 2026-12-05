@@ -6,7 +6,7 @@ mkdir -p "$OUT"
 make -C "${ROOT}/tools/assets/n64texconv"
 python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --only objects/gameplay_dangeon_keep objects/object_bdoor textures/nintendo_rogo_static textures/title_static textures/parameter_static --output "${OUT}/headers"
 FLAGS=(
-  -std=gnu11 -O0 -g0 -c
+  -std=gnu11 -O0 -g0 -c -ffunction-sections -fdata-sections
   -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
   -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB
   -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0
@@ -15,6 +15,7 @@ FLAGS=(
   -Wno-unknown-pragmas -Wno-incompatible-library-redeclaration
 )
 SOURCES=(
+  # Original execution path and game states
   src/code/main.c
   src/code/irqmgr.c
   src/code/sched.c
@@ -23,9 +24,6 @@ SOURCES=(
   src/code/z_debug.c
   src/code/z_prenmi_buff.c
   src/code/title_setup.c
-  web/port/z_game_dlftbls_web.c
-  web/port/z_actor_dlftbls_web.c
-  web/port/z_effect_soft_sprite_dlftbls_web.c
   src/code/z_DLF.c
   src/code/z_effect_soft_sprite.c
   src/code/z_effect.c
@@ -39,6 +37,24 @@ SOURCES=(
   src/overlays/gamestates/ovl_file_choose/z_file_choose.c
   src/overlays/gamestates/ovl_file_choose/z_file_copy_erase.c
   src/overlays/gamestates/ovl_file_choose/z_file_nameset.c
+
+  # Original game data and support routines used by those states
+  src/code/z_common_data.c
+  src/code/z_sram.c
+  src/code/sys_matrix.c
+  src/code/TwoHeadArena.c
+  src/code/TwoHeadGfxArena.c
+  src/code/gfxalloc.c
+  src/libu64/gfxprint.c
+  src/libu64/mtxuty-cvt.c
+  src/buffers/gfxbuffers.c
+  src/buffers/zbuffer.c
+  src/code/z_skin_matrix.c
+
+  # Static web tables and browser platform adapters
+  web/port/z_game_dlftbls_web.c
+  web/port/z_actor_dlftbls_web.c
+  web/port/z_effect_soft_sprite_dlftbls_web.c
   src/boot/viconfig.c
   src/boot/yaz0.c
   src/libultra/io/vimodentsclan1.c
@@ -69,5 +85,5 @@ for source in "${SOURCES[@]}"; do
   echo "WASM bootstrap source: ${source}"
   emcc "${FLAGS[@]}" "${ROOT}/${source}" -o "$object"
 done
-echo "Original startup/game-state/scene units and browser adapters compile to wasm32 objects (not a linked game). The declaration-only generated headers come from checked-in XML; actual asset data still requires the matching baserom."
+echo "Original startup, game-state, scene, save, matrix, arena, framebuffer, and browser adapter units compile to wasm32 objects. This remains a compile probe, not a linked or playable game; ROM-derived asset data and full game dependencies are still required."
 ls -lh "$OUT"
