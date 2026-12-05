@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "ultra64.h"
 #include "web/port/rom_web.h"
 #include "yaz0.h"
 
@@ -20,29 +21,29 @@
 #define WEB_ROM_DMA_TABLE_ENTRY_INDEX 2U
 #define WEB_ROM_ABSENT 0xFFFFFFFFU
 
-static uint8_t* sWebRomData;
+static u8* sWebRomData;
 static size_t sWebRomSize;
 static size_t sDmaTableOffset;
 static size_t sDmaEntryCount;
 
-static uint32_t WebRom_ReadBE32(const uint8_t* bytes) {
-    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) |
-           ((uint32_t)bytes[2] << 8) | (uint32_t)bytes[3];
+static u32 WebRom_ReadBE32(const u8* bytes) {
+    return ((u32)bytes[0] << 24) | ((u32)bytes[1] << 16) |
+           ((u32)bytes[2] << 8) | (u32)bytes[3];
 }
 
-static void WebRom_WriteBE32(uint8_t* bytes, uint32_t value) {
-    bytes[0] = (uint8_t)(value >> 24);
-    bytes[1] = (uint8_t)(value >> 16);
-    bytes[2] = (uint8_t)(value >> 8);
-    bytes[3] = (uint8_t)value;
+static void WebRom_WriteBE32(u8* bytes, u32 value) {
+    bytes[0] = (u8)(value >> 24);
+    bytes[1] = (u8)(value >> 16);
+    bytes[2] = (u8)(value >> 8);
+    bytes[3] = (u8)value;
 }
 
-static int WebRom_IsMagic(const uint8_t* bytes, uint8_t a, uint8_t b, uint8_t c, uint8_t d) {
+static int WebRom_IsMagic(const u8* bytes, u8 a, u8 b, u8 c, u8 d) {
     return bytes[0] == a && bytes[1] == b && bytes[2] == c && bytes[3] == d;
 }
 
 static int WebRom_ReadDmaEntryAt(size_t offset, WebRomDmaEntry* entry) {
-    const uint8_t* bytes;
+    const u8* bytes;
 
     if (sWebRomData == NULL || entry == NULL ||
         offset > sWebRomSize || sWebRomSize - offset < WEB_ROM_DMA_ENTRY_SIZE) {
@@ -78,12 +79,12 @@ static int WebRom_ValidateDmaTable(size_t candidate, size_t* entryCount) {
         return 0;
     }
 
-    if ((uint64_t)current.romStart + (current.vromEnd - current.vromStart) > sWebRomSize) {
+    if ((u64)current.romStart + (current.vromEnd - current.vromStart) > sWebRomSize) {
         return 0;
     }
 
     for (index = 0; index < WEB_ROM_MAX_DMA_ENTRIES; index++) {
-        uint64_t storedSize;
+        u64 storedSize;
 
         if (WebRom_ReadDmaEntryAt(candidate + index * WEB_ROM_DMA_ENTRY_SIZE, &current) != 0) {
             return 0;
@@ -108,8 +109,8 @@ static int WebRom_ValidateDmaTable(size_t candidate, size_t* entryCount) {
         if (current.romStart == WEB_ROM_ABSENT && current.romEnd == WEB_ROM_ABSENT) {
             /* File not present in this revision. */
         } else if (current.romEnd == 0) {
-            storedSize = (uint64_t)current.vromEnd - current.vromStart;
-            if ((uint64_t)current.romStart + storedSize > sWebRomSize) {
+            storedSize = (u64)current.vromEnd - current.vromStart;
+            if ((u64)current.romStart + storedSize > sWebRomSize) {
                 return 0;
             }
         } else {
@@ -127,8 +128,8 @@ static int WebRom_ValidateDmaTable(size_t candidate, size_t* entryCount) {
 }
 
 WEB_ROM_EXPORT int WebRom_Load(const void* source, size_t size) {
-    const uint8_t* input = (const uint8_t*)source;
-    uint8_t* normalized;
+    const u8* input = (const u8*)source;
+    u8* normalized;
     size_t i;
     int format;
 
@@ -146,7 +147,7 @@ WEB_ROM_EXPORT int WebRom_Load(const void* source, size_t size) {
         return -1;
     }
 
-    normalized = (uint8_t*)malloc(size);
+    normalized = (u8*)malloc(size);
     if (normalized == NULL) {
         return -2;
     }
@@ -275,8 +276,8 @@ WEB_ROM_EXPORT int WebRom_ReadVrom(uintptr_t vromAddress, void* destination, siz
             return -3;
         }
         {
-            uint8_t header[8];
-            uint32_t decodedSize;
+            u8 header[8];
+            u32 decodedSize;
 
             if (WebRom_Read(entry.romStart, header, sizeof(header)) != 0 ||
                 !WebRom_IsMagic(header, 'Y', 'a', 'z', '0')) {
