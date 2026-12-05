@@ -217,6 +217,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                 collision_name = collision.attrib["Name"]
                 collision_offset = int(collision.attrib["Offset"], 0)
                 field_offset = int(field_offset)
+                offset = 0
             else:
                 if declaration is None:
                     raise RuntimeError(f"Cannot match an array declaration for {include_path} in {source_rel}")
@@ -281,7 +282,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
         required_end = max(
             int(item["offset"]) + int(item["size"])
             for item in appended_assets
-            if str(item["kind"]) == "collision_header" or str(item["kind"]) not in COLLISION_CHILDREN.values()
+            if str(item["kind"]) == "collision_header" or str(item["kind"]) not in COLLISION_CHILD_KINDS
         ) if any(
             str(item["kind"]) == "collision_header" or str(item["kind"]) not in COLLISION_CHILDREN.values()
             for item in appended_assets
@@ -291,7 +292,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
 
         children_by_collision: dict[str, dict[str, str]] = {}
         for item in appended_assets:
-            if str(item["kind"]) in COLLISION_CHILDREN.values():
+            if str(item["kind"]) in COLLISION_CHILD_KINDS:
                 children_by_collision.setdefault(str(item["collision_name"]), {})[str(item["kind"])] = str(item["symbol"])
 
         for item in appended_assets:
@@ -321,7 +322,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                     else:
                         loader_lines.append(f"    if ({null_expr} != 0U) return -4;")
                         loader_lines.append(f"    {symbol}.{field_name} = NULL;")
-            elif kind in COLLISION_CHILDREN.values():
+            elif kind in COLLISION_CHILD_KINDS:
                 collision_offset = int(item["collision_offset"])
                 field_offset = int(item["field_offset"])
                 vram_start = overlay_vram_start
@@ -828,6 +829,8 @@ COLLISION_TYPE_SIZES = {
     "BgCamInfo": 8,
     "WaterBox": 0x10,
 }
+
+COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
 
 TYPE_SIZES = {
     "Gfx": 8,
