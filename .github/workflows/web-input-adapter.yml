@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      - "include/ultra64/libc.h"
       - "include/padmgr.h"
       - "include/libu64/pad.h"
       - "src/libu64/pad.c"
