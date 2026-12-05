@@ -38,7 +38,7 @@ ROM_SMOKE_EXPORT size_t WebRom_TestSourceSize(void) {
     return sizeof(sTestRom);
 }
 
-ROM_SMOKE_EXPORT s32 WebRom_TestReadDma(uint32_t offset, uint32_t size) {
+ROM_SMOKE_EXPORT int WebRom_TestReadDma(uint32_t offset, uint32_t size) {
     memset(sDmaBuffer, 0, sizeof(sDmaBuffer));
     if (DmaMgr_DmaRomToRam(offset, sDmaBuffer, size) != 0) {
         return -1;
@@ -46,6 +46,6 @@ ROM_SMOKE_EXPORT s32 WebRom_TestReadDma(uint32_t offset, uint32_t size) {
     return 0;
 }
 
-ROM_SMOKE_EXPORT s32 WebRom_TestDmaByte(s32 index) {
-    return (index >= 0 && index < (s32)sizeof(sDmaBuffer)) ? sDmaBuffer[index] : -1;
+ROM_SMOKE_EXPORT int WebRom_TestDmaByte(int index) {
+    return (index >= 0 && index < (int)sizeof(sDmaBuffer)) ? sDmaBuffer[index] : -1;
 }
