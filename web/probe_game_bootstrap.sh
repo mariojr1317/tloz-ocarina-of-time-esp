@@ -60,6 +60,10 @@ SOURCES=(
   src/code/sys_math.c
   src/code/sys_math_atan.c
   src/code/object_table.c
+  src/code/z_scene_table.c
+  src/libc64/math64.c
+  src/libc64/qrand.c
+  src/libu64/logseverity_gc.c
   src/libc64/aprintf.c
   src/libu64/rcp_utils.c
   src/libu64/load_gc.c
@@ -126,6 +130,16 @@ done < <(find src/overlays -type f -name '*.c' | sort)
 
 # Add the remaining original game-core units, excluding only files replaced by
 # browser platform adapters or tables already supplied by the web target.
+# Original libultra graphics utility implementations, excluding the S2DEX
+# microcode-dependent helper which is not used by the software RSP path.
+for source in src/libultra/gu/*.c; do
+  [[ "$source" == "src/libultra/gu/us2dex.c" ]] && continue
+  if [[ -z "${SOURCE_SEEN[$source]+present}" ]]; then
+    SOURCES+=("$source")
+    SOURCE_SEEN["$source"]=1
+  fi
+done
+
 for source in src/code/*.c; do
   case "$source" in
     *.inc.c|src/code/z_actor_dlftbls.c|src/code/z_effect_soft_sprite_dlftbls.c|src/code/z_game_dlftbls.c|src/code/sys_cfb.c|src/code/padmgr.c|src/code/fault_gc.c|src/code/fault_gc_drawer.c)
