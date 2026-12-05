@@ -243,7 +243,7 @@ def resource_size(resource: ET.Element, c_type: str, declared_count: str) -> tup
         if c_type != "Gfx":
             raise RuntimeError(f"Display list {resource.attrib['Name']} is declared as {c_type}, not Gfx")
         if not declared_count.isdigit():
-            raise RuntimeError(f"Display list {resource.attrib['Name']} needs a fixed C array length")
+            return 0, 0, "dlist_dynamic"
         count = int(declared_count)
         return count * TYPE_SIZES["Gfx"], count, "swap32"
 
@@ -396,12 +396,23 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                         f"Include {include_path} is inside declaration for {symbol}, expected {resource_name}"
                     )
                 size, count, kind = resource_size(resource, c_type, declared_count)
+                if kind == "dlist_dynamic":
+                    dynamic = True
+                    declaration_text = source_text[declaration.start():declaration.end()]
+                    storage = "static " if declaration_text.lstrip().startswith("static ") else ""
+                    pointer_declaration = f"{storage}{c_type}* {symbol};"
+                    include_end = source_text.find("};", include_match.end())
+                    if include_end < 0:
+                        raise RuntimeError(f"Cannot find closing brace for {include_path} in {source_rel}")
+                    declaration_replacements.append(
+                        (declaration.start(), include_end + 2, pointer_declaration)
+                    )
                 offset = int(resource.attrib["Offset"], 0)
                 collision_name = ""
                 collision_offset = 0
                 field_offset = 0
 
-            if not (kind in COLLISION_CHILD_KINDS and dynamic):
+            if not dynamic:
                 stub_path = stub_root / include_path
                 stub_path.parent.mkdir(parents=True, exist_ok=True)
                 unsized = (declaration is not None and declaration.group("count").strip() == "")
@@ -469,6 +480,24 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             symbol = str(item["symbol"])
             offset = int(item["offset"])
             size = int(item["size"])
+            if kind == "dlist_dynamic":
+                loader_lines += [
+                    "    {",
+                    f"        size_t commandCount = 0U; s32 foundEnd = 0;",
+                    f"        if (overlaySize < 0x{offset:X}U) return -13;",
+                    "        while (overlaySize - 0x%XU - commandCount * 8U >= 8U) {" % offset,
+                    f"            const u8* command = overlayData + 0x{offset:X}U + commandCount * 8U;",
+                    "            commandCount++;",
+                    "            if (command[0] == 0xDFU) { foundEnd = 1; break; }",
+                    "        }",
+                    "        if (!foundEnd || commandCount == 0U) return -14;",
+                    "        size_t bytes = commandCount * 8U;",
+                    f"        {symbol} = (Gfx*)malloc(bytes); if ({symbol} == NULL) return -15;",
+                    f"        memcpy({symbol}, overlayData + 0x{offset:X}U, bytes);",
+                    f"        WebOverlay_Swap32({symbol}, bytes);",
+                    "    }",
+                ]
+                continue
             loader_lines += [
                 f"    if (sizeof({symbol}) != 0x{size:X}U || overlaySize < 0x{offset + size:X}U) return -11;",
                 f"    memcpy({symbol}, overlayData + 0x{offset:X}U, 0x{size:X}U);",
