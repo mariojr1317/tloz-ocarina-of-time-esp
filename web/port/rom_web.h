@@ -4,15 +4,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "ultra64.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct WebRomDmaEntry {
-    uint32_t vromStart;
-    uint32_t vromEnd;
-    uint32_t romStart;
-    uint32_t romEnd;
+    u32 vromStart;
+    u32 vromEnd;
+    u32 romStart;
+    u32 romEnd;
 } WebRomDmaEntry;
 
 /*
