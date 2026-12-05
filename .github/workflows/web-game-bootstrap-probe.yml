@@ -18,6 +18,7 @@ on:
       - "src/libc64/**"
       - "include/**"
       - "web/port/**"
+      - "web/generate_asset_headers.py"
       - "web/probe_game_bootstrap.sh"
       - ".github/workflows/web-game-bootstrap-probe.yml"
   pull_request:
@@ -36,6 +37,7 @@ on:
       - "src/libc64/**"
       - "include/**"
       - "web/port/**"
+      - "web/generate_asset_headers.py"
       - "web/probe_game_bootstrap.sh"
       - ".github/workflows/web-game-bootstrap-probe.yml"
   workflow_dispatch:
