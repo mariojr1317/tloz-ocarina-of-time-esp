@@ -158,7 +158,7 @@ const createModule = require("./pad-smoke.js");
 
     const viOutput = execFileSync(process.execPath, ["vi-smoke.js"], { encoding: "utf8" });
     assert.ok(viOutput.includes("VI_EVENT_LOG:ACBD"), "VI retrace and OS event wake blocked threads");
-    assert.ok(viOutput.includes("PASS: browser VI timing"), "browser VI/event bridge smoke passes");
+    assert.ok(viOutput.includes("PASS: browser VI retrace and OS event messages"), "browser VI/event bridge smoke passes");
 
     console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, OSThread, VI retrace and OS events");
 })().catch((error) => {
