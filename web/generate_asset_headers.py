@@ -143,12 +143,16 @@ def main() -> int:
                                 f"Cannot declare {resource.name} in {header_path}"
                             ) from exc
 
-                        prefix = resource.enum_member_name_none.rsplit("_", 1)[0] + "_"
+                        enum_prefix = resource.enum_member_name_none.rsplit("_", 1)[0] + "_"
+                        name_prefix = resource.name.removesuffix("Skel")
                         limbs = [
                             candidate
                             for candidate in file._resources
                             if candidate.__class__.__name__.endswith("LimbResource")
-                            and getattr(candidate, "enum_member_name", "").startswith(prefix)
+                            and (
+                                candidate.name.startswith(name_prefix)
+                                or getattr(candidate, "enum_member_name", "").startswith(enum_prefix)
+                            )
                         ]
                         limbs.sort(key=lambda candidate: candidate.range_start)
                         if not limbs:
