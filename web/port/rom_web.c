@@ -3,6 +3,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __EMSCRIPTEN__
+/* include/libc/stdlib.h in the decomp only declares ldiv/lldiv. */
+extern void* malloc(size_t size);
+extern void free(void* pointer);
+#endif
+
 #include "ultra64.h"
 #include "web/port/rom_web.h"
 #include "yaz0.h"
