@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <string.h>
 
 #include "ultra64.h"
 #include "ultra64/gbi.h"
@@ -44,6 +45,8 @@ static WebRspDiagnostics sDiagnostics;
 static WebRspVertex sOutput[12];
 static s32 sOutputCount;
 static s32 sUnsupportedCount;
+static u16 sRasterFramebuffer[320 * 240];
+static Gfx sRasterList[5];
 
 static void WebRsp_BuildMatrixList(void) {
     f32 matrix[4][4] = {
@@ -116,6 +119,28 @@ RSP_SMOKE_EXPORT s32 WebRsp_TestStateRun(void) {
     sOutputCount = WebRsp_RunDisplayList(sStateList, sOutput, 12, &sUnsupportedCount);
     WebRsp_GetLastDiagnostics(&sDiagnostics);
     return sOutputCount;
+}
+
+RSP_SMOKE_EXPORT s32 WebRsp_TestRasterRun(void) {
+    Gfx* command = sRasterList;
+
+    memset(sRasterFramebuffer, 0, sizeof(sRasterFramebuffer));
+    gDPSetColorImage(command++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 320, sRasterFramebuffer);
+    gDPSetScissor(command++, 0, 0, 0, 320, 240);
+    gSPVertex(command++, sTestVertices, 3, 0);
+    gSP1Triangle(command++, 0, 1, 2, 0);
+    gSPEndDisplayList(command++);
+
+    sOutputCount = WebRsp_RunDisplayList(sRasterList, sOutput, 12, &sUnsupportedCount);
+    return sOutputCount;
+}
+
+RSP_SMOKE_EXPORT u32 WebRsp_TestRasterCenter(void) {
+    return sRasterFramebuffer[120 * 320 + 160];
+}
+
+RSP_SMOKE_EXPORT u32 WebRsp_TestRasterOutside(void) {
+    return sRasterFramebuffer[0];
 }
 
 RSP_SMOKE_EXPORT u32 WebRsp_TestGeometryMode(void) {
