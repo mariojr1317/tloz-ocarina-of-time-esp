@@ -4,7 +4,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/build/web-game-bootstrap-probe"
 mkdir -p "$OUT"
 make -C "${ROOT}/tools/assets/n64texconv"
-python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --prefix scenes objects overlays textures misc --output "${OUT}/headers"
+python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --prefix scenes objects overlays textures misc code --output "${OUT}/headers"
+# Some shared scene declarations are only present in the non-MQ GC-EU config.
+python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu --prefix scenes --output "${OUT}/headers"
 FLAGS=(
   -std=gnu11 -O0 -g0 -c -ffunction-sections -fdata-sections
   -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
@@ -121,6 +123,20 @@ while IFS= read -r source; do
     SOURCE_SEEN["$source"]=1
   fi
 done < <(find src/overlays/actors src/overlays/effects -type f -name '*.c' | sort)
+
+# Add the remaining original game-core units, excluding only files replaced by
+# browser platform adapters or tables already supplied by the web target.
+for source in src/code/*.c; do
+  case "$source" in
+    *.inc.c|src/code/z_actor_dlftbls.c|src/code/z_effect_soft_sprite_dlftbls.c|src/code/z_game_dlftbls.c|src/code/sys_cfb.c|src/code/padmgr.c|src/code/fault_gc.c|src/code/fault_gc_drawer.c)
+      continue
+      ;;
+  esac
+  if [[ -z "${SOURCE_SEEN[$source]+present}" ]]; then
+    SOURCES+=("$source")
+    SOURCE_SEEN["$source"]=1
+  fi
+done
 
 for source in "${SOURCES[@]}"; do
   object="${OUT}/objects/${source%.c}.o"
