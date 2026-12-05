@@ -22,7 +22,7 @@ def get_existing_enum_names() -> set[str]:
             source = header_path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             continue
-        enum_names.update(re.findall(r"typedef\\s+enum\\s+(\\w+)\\s*\\{", source))
+        enum_names.update(re.findall(r"typedef\s+enum\s+(\w+)\s*\{", source))
     return enum_names
 
 
@@ -148,7 +148,7 @@ def main() -> int:
                             and resource.enum_name in existing_enum_names
                         ):
                             header.write(
-                                f"extern {resource.get_c_declaration_base()};\\n"
+                                f"extern {resource.get_c_declaration_base()};\n"
                             )
                             continue
                         resource.write_c_declaration(header)
@@ -186,7 +186,7 @@ def main() -> int:
                             # Emit only the real external struct declaration;
                             # do not invent enum values or limb ordering.
                             header.write(
-                                f"extern {resource.get_c_declaration_base()};\\n"
+                                f"extern {resource.get_c_declaration_base()};\n"
                             )
                             continue
 
