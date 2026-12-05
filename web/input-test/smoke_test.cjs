@@ -65,7 +65,7 @@ const createModule = require("./pad-smoke.js");
 
     const outputPtr = Module._WebRsp_TestOutputPtr() >>> 2;
     const firstVertex = Module.HEAPF32.subarray(outputPtr, outputPtr + 7);
-    assert.equal(firstVertex[0], -800 / 1024, "WASM output buffer X");
+    assert.equal(firstVertex[0], -400 / 1024, "WASM output buffer X from the last matrix-stack draw");
     assert.equal(firstVertex[3], 1, "WASM output buffer red");
 
     // The browser ROM bridge accepts .z64, .v64 and .n64 containers and
