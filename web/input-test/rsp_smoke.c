@@ -1,0 +1,62 @@
+#include <stddef.h>
+
+#include "ultra64.h"
+#include "ultra64/gbi.h"
+#include "web/port/rsp_gbi_web.h"
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#define RSP_SMOKE_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+#define RSP_SMOKE_EXPORT
+#endif
+
+static Vtx sTestVertices[3] = {
+    { .v = { { -800, -700, 0 }, 0, { 0, 0 }, { 255, 40, 30, 255 } } },
+    { .v = { { 800, -700, 0 }, 0, { 0, 0 }, { 30, 255, 40, 255 } } },
+    { .v = { { 0, 800, 0 }, 0, { 0, 0 }, { 30, 40, 255, 255 } } },
+};
+
+static Gfx sTriangleList[] = {
+    gsSPVertex(sTestVertices, 3, 0),
+    gsSP1Triangle(0, 1, 2, 0),
+    gsSPEndDisplayList(),
+};
+
+static Gfx sRootList[] = {
+    gsSPDisplayList(sTriangleList),
+    gsSPEndDisplayList(),
+};
+
+static WebRspVertex sOutput[12];
+static s32 sOutputCount;
+static s32 sUnsupportedCount;
+
+RSP_SMOKE_EXPORT s32 WebRsp_TestRun(void) {
+    sOutputCount = WebRsp_RunDisplayList(sRootList, sOutput, 12, &sUnsupportedCount);
+    return sOutputCount;
+}
+
+RSP_SMOKE_EXPORT s32 WebRsp_TestUnsupportedCount(void) {
+    return sUnsupportedCount;
+}
+
+RSP_SMOKE_EXPORT f32 WebRsp_TestVertexX(s32 index) {
+    return (index >= 0 && index < sOutputCount) ? sOutput[index].x : 9999.0f;
+}
+
+RSP_SMOKE_EXPORT f32 WebRsp_TestVertexY(s32 index) {
+    return (index >= 0 && index < sOutputCount) ? sOutput[index].y : 9999.0f;
+}
+
+RSP_SMOKE_EXPORT f32 WebRsp_TestVertexR(s32 index) {
+    return (index >= 0 && index < sOutputCount) ? sOutput[index].r : -1.0f;
+}
+
+RSP_SMOKE_EXPORT f32 WebRsp_TestVertexG(s32 index) {
+    return (index >= 0 && index < sOutputCount) ? sOutput[index].g : -1.0f;
+}
+
+RSP_SMOKE_EXPORT f32 WebRsp_TestVertexB(s32 index) {
+    return (index >= 0 && index < sOutputCount) ? sOutput[index].b : -1.0f;
+}
