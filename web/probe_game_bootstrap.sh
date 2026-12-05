@@ -23,6 +23,9 @@ SOURCES=(
   src/boot/viconfig.c
   src/boot/yaz0.c
   src/libultra/io/vimodentsclan1.c
+  src/libultra/io/vimodepallan1.c
+  src/libultra/io/vimodefpallan1.c
+  src/libultra/io/vimodempallan1.c
   src/libu64/runtime.c
   src/libu64/stackcheck.c
   src/libc64/malloc.c
