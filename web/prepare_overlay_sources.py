@@ -183,7 +183,7 @@ def active_include_line_starts(source_text: str, macros: dict[str, int]) -> set[
                 parent_active, _, _ = stack.pop()
                 active = bool(parent_active)
         elif active and INCLUDE_RE.search(line):
-            active_starts.add(offset + len(line) - len(line.lstrip()))
+            active_starts.add(offset)
 
         offset += len(line)
 
