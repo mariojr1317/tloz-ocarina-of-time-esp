@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/build/web-game-bootstrap-probe"
 mkdir -p "$OUT"
 make -C "${ROOT}/tools/assets/n64texconv"
-python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --only textures/nintendo_rogo_static --prefix objects --output "${OUT}/headers"
+python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --only textures/nintendo_rogo_static textures/title_static textures/parameter_static --prefix objects --output "${OUT}/headers"
 FLAGS=(
   -std=gnu11 -O0 -g0 -c
   -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
@@ -33,6 +33,12 @@ SOURCES=(
   src/code/z_scene.c
   src/code/z_room.c
   src/code/z_actor.c
+  src/overlays/gamestates/ovl_title/z_title.c
+  src/overlays/gamestates/ovl_opening/z_opening.c
+  src/overlays/gamestates/ovl_select/z_select.c
+  src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+  src/overlays/gamestates/ovl_file_choose/z_file_copy_erase.c
+  src/overlays/gamestates/ovl_file_choose/z_file_nameset.c
   src/boot/viconfig.c
   src/boot/yaz0.c
   src/libultra/io/vimodentsclan1.c
