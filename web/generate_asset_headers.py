@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -126,6 +127,40 @@ def main() -> int:
                 for resource in file._resources:
                     try:
                         resource.write_c_declaration(header)
+                    except AssertionError as exc:
+                        # Declaration-only mode has no ROM bytes, so a skeleton's
+                        # segmented limb-pointer array cannot be decoded. The XML
+                        # still records the named Limb resources; use their
+                        # declared file-offset order solely for the enum needed
+                        # to compile original actor C. Runtime limb data continues
+                        # to come from the user's ROM through DmaMgr.
+                        if not (
+                            hasattr(resource, "limbs_array_resource")
+                            and hasattr(resource, "enum_member_name_none")
+                            and hasattr(resource, "enum_member_name_max")
+                        ):
+                            raise RuntimeError(
+                                f"Cannot declare {resource.name} in {header_path}"
+                            ) from exc
+
+                        prefix = resource.enum_member_name_none.rsplit("_", 1)[0] + "_"
+                        limbs = [
+                            candidate
+                            for candidate in file._resources
+                            if candidate.__class__.__name__.endswith("LimbResource")
+                            and getattr(candidate, "enum_member_name", "").startswith(prefix)
+                        ]
+                        limbs.sort(key=lambda candidate: candidate.range_start)
+                        if not limbs:
+                            raise RuntimeError(
+                                f"Cannot find XML limb declarations for {resource.name} in {header_path}"
+                            ) from exc
+
+                        resource.limbs_array_resource = SimpleNamespace(limbs=limbs)
+                        try:
+                            resource.write_c_declaration(header)
+                        finally:
+                            resource.limbs_array_resource = None
                     except Exception as exc:
                         raise RuntimeError(
                             f"Cannot declare {resource.name} in {header_path}"
