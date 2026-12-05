@@ -2,17 +2,17 @@
 
 ## Auditoria del codigo actual
 
-Esta auditoria se hizo sobre `main`. Los siguientes puntos se comprobaron en los archivos del repositorio:
+Esta auditoria se hizo sobre main. Los siguientes puntos se comprobaron en los archivos del repositorio:
 
 | Area | Evidencia | Consecuencia para WebAssembly |
 |---|---|---|
-| Compilacion | `Makefile`: `COMPILER` solo admite `ido` o `gcc`; define herramientas MIPS `AS`, `LD`, `OBJCOPY` y opciones `-march=vr4300`, `-mabi=32` | No existe un target Emscripten; el build actual produce una ROM MIPS, no un ejecutable web |
-| Sistema operativo | `include/ultra64.h`, `src/libultra/`, `src/libu64/` | Hay que implementar o adaptar las funciones de sistema operativo, memoria, colas, temporizadores, DMA e interrupciones que el juego usa |
-| Graficos | `src/code/graph.c`, `src/code/sched.c`, `include/gfx.h`, `include/ultra64/rcp.h` | El juego produce tareas y listas de comandos para RSP/RDP; el navegador necesita una implementacion compatible |
-| Microcodigo | `data/gspF3DZEX2.NoN.fifo.s`, `data/gspF3DZEX2.NoN.PosLight.fifo.s`, `data/gspS2DEX2d.fifo.s`, `rsp/` | Hay que resolver como se ejecutaran los comandos de geometria y sprites; no basta con presentar un canvas |
-| Mandos | `src/code/padmgr.c` | La lectura Joybus debe conectarse a teclado, controles tactiles y Gamepad API |
-| Audio | `src/audio/`, `src/code/sched.c`, `include/audiomgr.h` | El audio y sus tareas deben integrarse con el reloj y el dispositivo de audio del navegador |
-| Recursos | `assets/`, `tools/`, `spec/` | El proceso web debe cargar recursos generados por el proyecto sin incluir ROMs ni datos protegidos en el repositorio |
+| Compilacion | Makefile: COMPILER solo admite ido o gcc; define herramientas MIPS AS, LD, OBJCOPY y opciones -march=vr4300, -mabi=32 | No existe un target Emscripten; el build actual produce una ROM MIPS, no un ejecutable web |
+| Sistema operativo | include/ultra64.h, src/libultra/, src/libu64/ | Hay que implementar o adaptar las funciones de sistema operativo, memoria, colas, temporizadores, DMA e interrupciones que el juego usa |
+| Graficos | src/code/graph.c, src/code/sched.c, include/gfx.h, include/ultra64/rcp.h | El juego produce tareas y listas de comandos para RSP/RDP; el navegador necesita una implementacion compatible |
+| Microcodigo | data/gspF3DZEX2.NoN.fifo.s, data/gspF3DZEX2.NoN.PosLight.fifo.s, data/gspS2DEX2d.fifo.s, rsp/ | Hay que resolver como se ejecutaran los comandos de geometria y sprites; no basta con presentar un canvas |
+| Mandos | src/code/padmgr.c | La lectura Joybus debe conectarse a teclado, controles tactiles y Gamepad API |
+| Audio | src/audio/, src/code/sched.c, include/audiomgr.h | El audio y sus tareas deben integrarse con el reloj y el dispositivo de audio del navegador |
+| Recursos | assets/, tools/, spec/ | El proceso web debe cargar recursos generados por el proyecto sin incluir ROMs ni datos protegidos en el repositorio |
 
 ## Arquitectura objetivo
 
@@ -20,7 +20,7 @@ La idea es mantener la logica del juego y sustituir solo las partes que dependen
 
 1. **Compilacion:** crear un target de navegador separado del Makefile de ROM. Emscripten compilara las unidades C que sean compatibles; el codigo MIPS/ensamblador y las suposiciones de ABI deben clasificarse y adaptarse antes de incluirlos.
 2. **Capa de sistema:** implementar las funciones OS que realmente usa el juego mediante servicios de navegador/WASM: reloj, mensajes, sincronizacion, memoria y ciclo principal. No se debe fingir que un hilo de consola equivale automaticamente a un hilo de libultra.
-3. **Video:** mantener el formato de comandos que emite el juego y construir un backend que los interprete de forma compatible con el microcodigo usado por este proyecto. WebGL2 puede ser el destino de dibujo; el trabajo importante es reproducir las operaciones de geometria, texturas, combinadores, profundidad y sprites.
+3. **Video:** mantener el formato de comandos que emite el juego y construir un backend que los interprete de forma compatible con el microcodigo usado por el juego. WebGL2 puede ser el destino de dibujo; el trabajo importante es reproducir las operaciones de geometria, texturas, combinadores, profundidad y sprites.
 4. **Audio:** adaptar la produccion de audio a Web Audio, preservando el comportamiento de secuencias y efectos del proyecto.
 5. **Entrada:** traducir teclado, controles tactiles y Gamepad API a la estructura de mandos que espera el juego.
 6. **Guardado y archivos:** conectar los datos de partida y la carga de recursos con almacenamiento local del navegador, sin subir ROMs o archivos privados.
@@ -29,13 +29,13 @@ Esta arquitectura no incorpora otro motor de Zelda. El backend web debe servir a
 
 ## Bloqueos que deben resolverse
 
-### ABI y ensamblador
+### ABI, orden de bytes y ensamblador
 
-El build existente usa MIPS R4300, ABI O32, ensamblador MIPS y enlazador MIPS. WASM tiene otro modelo de instrucciones y punteros. Hay que localizar ensamblador, intrinsics, codigo dependiente del tamano de puntero y estructuras cuya distribucion de memoria sea parte del comportamiento. La conversion no es un simple cambio de `CC`.
+El build existente usa instrucciones MIPS R4300, ABI O32, ensamblador MIPS y enlazador MIPS. El target WebAssembly habitual es wasm32 y tambien usa punteros de 32 bits, asi que el tamano del puntero por si solo no es el bloqueo. Sin embargo, WebAssembly tiene otra ISA y convenciones de llamada, y su memoria es little-endian mientras que N64 es big-endian. Hay que localizar ensamblador, intrinsics, acceso a registros, conversiones de endian y estructuras cuya distribucion de memoria sea parte del comportamiento. Tambien deben verificarse alineacion y empaquetado de estructuras. La conversion no es un simple cambio de CC.
 
 ### libultra y planificador
 
-`main.c`, `sched.c` y `padmgr.c` dependen de gestores y operaciones del entorno N64. El planificador organiza tareas graficas y de audio y se coordina con eventos de hardware. Hay que identificar las funciones OS efectivamente alcanzadas durante el arranque y proveer una implementacion web coherente.
+main.c, sched.c y padmgr.c dependen de gestores y operaciones del entorno N64. El planificador organiza tareas graficas y de audio y se coordina con eventos de hardware. Hay que identificar las funciones OS efectivamente alcanzadas durante el arranque y proveer una implementacion web coherente.
 
 ### RSP/RDP
 

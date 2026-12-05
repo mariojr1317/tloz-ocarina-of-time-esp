@@ -1,0 +1,40 @@
+name: Web Port Source Audit
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "include/**"
+      - "data/**"
+      - "rsp/**"
+      - "Makefile"
+      - "web/audit_port.py"
+      - ".github/workflows/port-audit.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "include/**"
+      - "data/**"
+      - "rsp/**"
+      - "Makefile"
+      - "web/audit_port.py"
+      - ".github/workflows/port-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    name: Inventario de dependencias de plataforma
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener codigo fuente
+        uses: actions/checkout@v4
+
+      - name: Ejecutar auditoria estatica
+        run: |
+          python3 web/audit_port.py --format markdown | tee "$RUNNER_TEMP/port-audit.md"
+          cat "$RUNNER_TEMP/port-audit.md" >> "$GITHUB_STEP_SUMMARY"
