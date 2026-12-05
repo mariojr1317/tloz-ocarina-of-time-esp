@@ -85,10 +85,15 @@ jobs:
             python3 - <<'PY'
           import collections
           import pathlib
-          import re
           path = pathlib.Path("build/web-game-bootstrap-probe/link-audit.log")
           log = path.read_text(errors="replace")
-          symbols = re.findall(r"undefined symbol:\\s*([^\\s,]+)", log)
+          symbols = []
+          for line in log.splitlines():
+              marker = "undefined symbol:"
+              if marker in line:
+                  tail = line.split(marker, 1)[1].strip()
+                  if tail:
+                      symbols.append(tail.split()[0].rstrip(","))
           for symbol, count in collections.Counter(symbols).most_common(80):
               print(f"{count:4} {symbol}")
           if not symbols:
