@@ -281,9 +281,9 @@ static u8 WebRsp_ClampByte(f32 value) {
 }
 
 static u16 WebRsp_PackRGBA5551(const WebRspVertex* vertex) {
-    u16 red = (u16)(vertex->r * 31.0f + 0.5f);
-    u16 green = (u16)(vertex->g * 31.0f + 0.5f);
-    u16 blue = (u16)(vertex->b * 31.0f + 0.5f);
+    u16 red = (u16)(WebRsp_ClampByte(vertex->r) >> 3);
+    u16 green = (u16)(WebRsp_ClampByte(vertex->g) >> 3);
+    u16 blue = (u16)(WebRsp_ClampByte(vertex->b) >> 3);
     u16 alpha = (vertex->a >= 0.5f) ? 1 : 0;
 
     return (u16)((red << 11) | (green << 6) | (blue << 1) | alpha);
