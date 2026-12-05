@@ -39,18 +39,6 @@ COLLISION_CHILDREN = {
     "WaterBoxes": ("WaterBox", 0x28, "collision_water"),
 }
 COLLISION_TYPE_SIZES = {
-    "Vec3s": 6,
-    "CollisionPoly": 0x10,
-    "SurfaceType": 8,
-    "BgCamInfo": 8,
-    "WaterBox": 0x10,
-}
-COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
-# BgCam indexes are the low 8 bits of SurfaceType/WaterBox properties.
-# 256 is therefore the exact representable upper bound, not an estimated count.
-MAX_BG_CAM_INFOS = 0x100
-
-TYPE_SIZES = {
     "Gfx": 8,
     "Vtx": 16,
     "Mtx": 64,
@@ -239,23 +227,19 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                     raise RuntimeError(
                         f"Collision child {resource_name} expected {expected_type}, found {c_type} {symbol}"
                     )
-                if child_suffix == "BgCamList" and declared_count == "":
-                    if c_type != "BgCamInfo":
-                        raise RuntimeError(
-                            f"Variable BgCamList in {source_rel} has unexpected type {c_type}"
-                        )
-                    count = MAX_BG_CAM_INFOS
+                dynamic = declared_count == ""
+                if dynamic:
                     declaration_text = source_text[declaration.start():declaration.end()]
-                    mutable_declaration = declaration_text.replace("const ", "", 1)
-                    fixed_declaration = mutable_declaration.replace("[]", f"[{MAX_BG_CAM_INFOS}]", 1)
-                    if fixed_declaration == mutable_declaration:
-                    if replacements != 1:
-                        raise RuntimeError(
-                            f"Cannot give {resource_name} the 8-bit-index capacity in {source_rel}"
-                        )
+                    storage = "static " if declaration_text.lstrip().startswith("static ") else ""
+                    pointer_declaration = f"{storage}{c_type}* {symbol};"
+                    include_end = source_text.find("};", include_match.end())
+                    if include_end < 0:
+                        raise RuntimeError(f"Cannot find closing brace for {include_path} in {source_rel}")
                     declaration_replacements.append(
-                        (declaration.start(), declaration.end(), fixed_declaration)
+                        (declaration.start(), include_end + 2, pointer_declaration)
                     )
+                    count = 0
+                    size = 0
                 else:
                     try:
                         count = int(declared_count, 0)
@@ -265,7 +249,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                         ) from exc
                     if count <= 0:
                         raise RuntimeError(f"Collision child {resource_name} has an invalid array length")
-                size = count * COLLISION_TYPE_SIZES[c_type]
+                    size = count * COLLISION_TYPE_SIZES[c_type]
                 collision_name = collision.attrib["Name"]
                 collision_offset = int(collision.attrib["Offset"], 0)
                 field_offset = int(field_offset)
@@ -286,13 +270,14 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                 collision_offset = 0
                 field_offset = 0
 
-            stub_path = stub_root / include_path
-            stub_path.parent.mkdir(parents=True, exist_ok=True)
-            unsized = (declaration is not None and declaration.group("count").strip() == "")
-            if kind == "collision_header":
-                stub_path.write_text("{0},\n", encoding="utf-8")
-            else:
-                stub_path.write_text(make_placeholder(c_type, count, unsized), encoding="utf-8")
+            if not (kind in COLLISION_CHILD_KINDS and dynamic):
+                stub_path = stub_root / include_path
+                stub_path.parent.mkdir(parents=True, exist_ok=True)
+                unsized = (declaration is not None and declaration.group("count").strip() == "")
+                if kind == "collision_header":
+                    stub_path.write_text("{0},\\n", encoding="utf-8")
+                else:
+                    stub_path.write_text(make_placeholder(c_type, count, unsized), encoding="utf-8")
 
             appended_assets.append(
                 {
@@ -301,6 +286,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                     "size": size,
                     "kind": kind,
                     "count": count,
+                    "dynamic": dynamic,
                     "collision_name": collision_name,
                     "collision_offset": collision_offset,
                     "field_offset": field_offset,
