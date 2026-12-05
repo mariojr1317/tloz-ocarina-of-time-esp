@@ -24,10 +24,14 @@ static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
     }
 
     for (i = 0; i < 3; i++) {
-        const Vtx* source = state->vertexCache[indices[i]];
+        const Vtx* source;
         WebRspVertex* dest;
 
-        if (indices[i] >= WEB_RSP_VERTEX_CACHE_SIZE || source == NULL) {
+        if (indices[i] >= WEB_RSP_VERTEX_CACHE_SIZE) {
+            return -4;
+        }
+        source = state->vertexCache[indices[i]];
+        if (source == NULL) {
             return -4;
         }
 
@@ -100,14 +104,15 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
             }
 
-            case G_TRI1:
+            case (u8)G_TRI1:
                 result = WebRsp_EmitTriangle(state, w0 & 0x00FFFFFF);
                 if (result != 0) {
                     return result;
                 }
                 break;
 
-            case G_TRI2:
+#if defined(G_TRI2)
+            case (u8)G_TRI2:
                 result = WebRsp_EmitTriangle(state, w0 & 0x00FFFFFF);
                 if (result == 0) {
                     result = WebRsp_EmitTriangle(state, w1);
@@ -116,16 +121,7 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                     return result;
                 }
                 break;
-
-            case G_QUAD:
-                result = WebRsp_EmitTriangle(state, w0 & 0x00FFFFFF);
-                if (result == 0) {
-                    result = WebRsp_EmitTriangle(state, w1);
-                }
-                if (result != 0) {
-                    return result;
-                }
-                break;
+#endif
 
             case G_DL: {
                 const Gfx* child = (const Gfx*)(uintptr_t)w1;
@@ -146,7 +142,7 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
             }
 
-            case G_ENDDL:
+            case (u8)G_ENDDL:
                 return 0;
 
             default:
