@@ -23,6 +23,7 @@ typedef struct WebRspState {
     u8 hasEnvironmentColor;
     u8 hasFogColor;
     u8 hasCombine;
+    u8 hasRdpFullSync;
     WebRspVertex* output;
     s32 outputCapacity;
     s32 outputCount;
@@ -324,6 +325,10 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 state->unsupportedCommands++;
                 break;
 
+            case (u8)G_RDPFULLSYNC:
+                state->hasRdpFullSync = 1;
+                break;
+
             case (u8)G_RDPSETOTHERMODE:
                 state->unsupportedCommands++;
                 break;
@@ -444,6 +449,7 @@ s32 WebRsp_RunDisplayList(const Gfx* displayList, WebRspVertex* output, s32 outp
     sWebRspLastDiagnostics.hasEnvironmentColor = state.hasEnvironmentColor;
     sWebRspLastDiagnostics.hasFogColor = state.hasFogColor;
     sWebRspLastDiagnostics.hasCombine = state.hasCombine;
+    sWebRspLastDiagnostics.hasRdpFullSync = state.hasRdpFullSync;
 
     if (unsupportedCommands != NULL) {
         *unsupportedCommands = state.unsupportedCommands;

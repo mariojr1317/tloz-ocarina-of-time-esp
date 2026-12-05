@@ -33,6 +33,7 @@ typedef struct WebRspDiagnostics {
     u8 hasEnvironmentColor;
     u8 hasFogColor;
     u8 hasCombine;
+    u8 hasRdpFullSync;
 } WebRspDiagnostics;
 
 /*
