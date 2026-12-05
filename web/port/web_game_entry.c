@@ -5,6 +5,7 @@
 #include "idle.h"
 #include "main.h"
 #include "stack.h"
+#include "vi_mode.h"
 #include "dma.h"
 #include "web/port/os_thread_web.h"
 #include "web/port/os_vi_web.h"
@@ -18,8 +19,13 @@
 #endif
 
 extern s32 WebDmaMgr_IsReady(void);
+extern OSViMode osViModeNtscLan1;
 
-/* The browser uses the European GameCube Master Quest source configuration. */
+/*
+ * This target follows the same GC EU Master Quest video configuration as the
+ * original project's OOT_VERSION=14 build. The browser supplies retraces and
+ * framebuffer presentation; the game still owns its normal Main/Graph loop.
+ */
 OSViMode gViConfigMode;
 u8 gViConfigModeType = OS_VI_NTSC_LAN1;
 
@@ -28,6 +34,27 @@ static STACK(sWebMainStack, 0x10000);
 static s32 sWebGameStarted;
 static s32 sWebGameStartupError;
 
+static void WebGame_ConfigureVideo(void) {
+    osCreateViManager(OS_PRIORITY_VIMGR);
+
+    /* Match Idle_ThreadEntry for non-debug GameCube builds (60 Hz). */
+    gViConfigModeType = OS_VI_NTSC_LAN1;
+    gViConfigMode = osViModeNtscLan1;
+    gViConfigFeatures = OS_VI_GAMMA_OFF | OS_VI_DITHER_FILTER_ON;
+    gViConfigXScale = 1.0f;
+    gViConfigYScale = 1.0f;
+    D_80009430 = 1;
+
+    osViSetMode(&gViConfigMode);
+    ViConfig_UpdateVi(true);
+    osViBlack(true);
+}
+
+/*
+ * Call after WebRom_Load() with a ROM matching this source configuration.
+ * Code is already linked into WASM, so unlike the console boot thread this
+ * entry intentionally does not DMA the original MIPS code segment.
+ */
 WEB_GAME_EXPORT void WebGame_Start(void) {
     WebOS_Init();
 
@@ -35,6 +62,7 @@ WEB_GAME_EXPORT void WebGame_Start(void) {
         return;
     }
 
+    sWebGameStartupError = 0;
     if (WebDmaMgr_IsReady() == 0) {
         DmaMgr_Init();
     }
@@ -44,15 +72,38 @@ WEB_GAME_EXPORT void WebGame_Start(void) {
         return;
     }
 
+    WebGame_ConfigureVideo();
+
     osCreateThread(&sWebMainThread, 1, Main, NULL, STACK_TOP(sWebMainStack), 10);
     if (sWebMainThread.id != 1) {
         sWebGameStartupError = -2;
         return;
     }
 
-    sWebGameStarted = 1;
     osStartThread(&sWebMainThread);
     WebThread_Pump();
+
+    if (sWebMainThread.state == OS_STATE_STOPPED) {
+        sWebGameStartupError = -3;
+        return;
+    }
+
+    sWebGameStarted = 1;
+}
+
+WEB_GAME_EXPORT void WebGame_Frame(void) {
+    if (sWebGameStarted) {
+        WebOS_OnFrame();
+    }
+}
+
+WEB_GAME_EXPORT uintptr_t WebGame_GetFrameBuffer(void) {
+    void* frameBuffer = osViGetCurrentFramebuffer();
+
+    if (frameBuffer == NULL) {
+        frameBuffer = osViGetNextFramebuffer();
+    }
+    return (uintptr_t)frameBuffer;
 }
 
 WEB_GAME_EXPORT s32 WebGame_IsStarted(void) {
