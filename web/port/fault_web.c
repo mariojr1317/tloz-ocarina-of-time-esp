@@ -1,8 +1,11 @@
 #include <stdarg.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "fault.h"
+
+/* Emscripten libc provides these; avoid pulling its stdio/WASI headers through the N64 libc include path. */
+extern int snprintf(char* buffer, size_t size, const char* format, ...);
+extern int vsnprintf(char* buffer, size_t size, const char* format, va_list args);
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
