@@ -81,6 +81,23 @@ const createModule = require("./pad-smoke.js");
 
     assert.equal(Module._WebRom_Load(sourcePtr, sourceSize), 0, "load canonical z64");
     assert.equal(Module._WebRom_GetSize(), sourceSize, "canonical ROM size");
+    assert.equal(Module._WebRom_FindDmaTable(), 0, "find dmadata self-reference");
+    assert.equal(Module._WebRom_GetDmaEntryCount(), 5, "dmadata entry count");
+    const entryPtr = Module._malloc(16);
+    assert.equal(Module._WebRom_GetDmaEntry(2, entryPtr), 0, "read dmadata record");
+    const entryWords = Module.HEAPU32.slice(entryPtr >>> 2, (entryPtr >>> 2) + 4);
+    assert.deepEqual(Array.from(entryWords), [0x200, 0x300, 0x2000, 0], "dmadata big-endian fields");
+
+    assert.equal(Module._WebRom_TestReadRawVrom(), 0, "read uncompressed VROM range");
+    for (let i = 0; i < 16; i++) {
+        assert.equal(Module._WebRom_TestVromByte(i), canonical[0x310 + i], "raw VROM byte " + i);
+    }
+    assert.equal(Module._WebRom_TestReadCompressedVrom(), 0, "decompress Yaz0 VROM file");
+    assert.equal(Module._WebRom_TestVromByte(0), 87, "Yaz0 byte W");
+    assert.equal(Module._WebRom_TestVromByte(1), 65, "Yaz0 byte A");
+    assert.equal(Module._WebRom_TestVromByte(2), 83, "Yaz0 byte S");
+    assert.equal(Module._WebRom_TestVromByte(3), 77, "Yaz0 byte M");
+    Module._free(entryPtr);
     assert.equal(Module._WebRom_TestReadDma(0x20, 16), 0, "DMA from canonical z64");
     for (let i = 0; i < 16; i++) {
         assert.equal(Module._WebRom_TestDmaByte(i), canonical[0x20 + i], "z64 DMA byte " + i);
@@ -118,6 +135,7 @@ const createModule = require("./pad-smoke.js");
     Module._free(tempPtr);
     Module._WebRom_Unload();
     assert.equal(Module._WebRom_GetSize(), 0, "unload ROM");
+    assert.equal(Module._WebRom_GetDmaEntryCount(), 0, "unload clears parsed dmadata");
 
     console.log("PASS: PadMgr, original math/matrices, F3DEX2, 16.16 stack, and local ROM DMA bridge");
 })().catch((error) => {

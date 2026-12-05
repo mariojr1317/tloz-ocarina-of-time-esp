@@ -66,7 +66,16 @@ typedef struct Yaz0Header {
 void Yaz0_DecompressImpl(u8* src, u8* dst) {
     Yaz0Header* header = (Yaz0Header*)src;
     u32 bitIdx = 0;
-    u8* dstEnd = dst + header->decSize;
+    u32 decodedSize;
+#if PLATFORM_WEB
+    const u8* headerBytes = (const u8*)header;
+    /* ROM structures are big-endian; WASM memory is little-endian. */
+    decodedSize = ((u32)headerBytes[4] << 24) | ((u32)headerBytes[5] << 16) |
+                  ((u32)headerBytes[6] << 8) | (u32)headerBytes[7];
+#else
+    decodedSize = header->decSize;
+#endif
+    u8* dstEnd = dst + decodedSize;
     u32 chunkHeader;
     u32 nibble;
     u8* backPtr;
