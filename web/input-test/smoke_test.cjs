@@ -162,9 +162,10 @@ const createModule = require("./pad-smoke.js");
 
     const spOutput = execFileSync(process.execPath, ["sp-smoke.js"], { encoding: "utf8" });
     assert.ok(spOutput.includes("SP_RSP_LOG:SDsd"), "SP and DP completion events wake their queues");
+    assert.ok(spOutput.includes("PASS: original F3DEX2 directional and ambient lighting commands"), "original directional/ambient light commands are decoded");
     assert.ok(spOutput.includes("PASS: original scheduler SP/DP events"), "original OSTask GBI execution smoke passes");
 
-    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, OSThread, VI events and SP/DP RSP task dispatch");
+    console.log("PASS: input, original math/matrices, F3DEX2 lighting, ROM/DMA, OSThread, VI events and SP/DP RSP task dispatch");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
