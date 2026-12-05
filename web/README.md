@@ -8,6 +8,7 @@ La implementacion actual es una base tecnica parcial:
 - Entrada de teclado y Gamepad API conectada a los tipos originales `PadMgr`/`Input`; usa `PadUtils_UpdateRelXY` del proyecto.
 - Codigo original de angulos, geometria 3D y matrices convertido y ejecutado en WebAssembly.
 - Decodificador F3DEX2 inicial: listas anidadas, segmentos, vertices, triangulos, matrices modelview/projection y pila push/pop.
+- Rasterizacion inicial de triangulos sin textura con color por vertice en imagen RGBA5551 de 16 bits; respeta el rectangulo de scissor.
 - Captura inicial de flags geometricos, color primario y color ambiental.
 - Carga local de ROM `.z64`, `.v64` y `.n64`, normalizacion de endian, deteccion de `dmadata`, lectura VROM sin comprimir y Yaz0.
 - Capa web inicial para `DmaMgr_Init`, `DmaMgr_RequestSync` y notificacion sin hilos de `DmaMgr_RequestAsync`.
