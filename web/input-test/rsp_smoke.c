@@ -28,17 +28,46 @@ static Gfx sRootList[] = {
     gsSPEndDisplayList(),
 };
 
+static Mtx sScaleMatrix;
+static Gfx sMatrixList[4];
 static WebRspVertex sOutput[12];
 static s32 sOutputCount;
 static s32 sUnsupportedCount;
+
+static void WebRsp_BuildMatrixList(void) {
+    f32 matrix[4][4] = {
+        { 1.0f / 1024.0f, 0.0f, 0.0f, 0.0f },
+        { 0.0f, 1.0f / 1024.0f, 0.0f, 0.0f },
+        { 0.0f, 0.0f, 1.0f / 32768.0f, 0.0f },
+        { 0.0f, 0.0f, 0.0f, 1.0f },
+    };
+    Gfx* command = sMatrixList;
+
+    /* Use the original libultra fixed-point matrix conversion. */
+    guMtxF2L(matrix, &sScaleMatrix);
+    gSPMatrix(command++, &sScaleMatrix, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+    gSPVertex(command++, sTestVertices, 3, 0);
+    gSP1Triangle(command++, 0, 1, 2, 0);
+    gSPEndDisplayList(command++);
+}
 
 RSP_SMOKE_EXPORT s32 WebRsp_TestRun(void) {
     sOutputCount = WebRsp_RunDisplayList(sRootList, sOutput, 12, &sUnsupportedCount);
     return sOutputCount;
 }
 
+RSP_SMOKE_EXPORT s32 WebRsp_TestMatrixRun(void) {
+    WebRsp_BuildMatrixList();
+    sOutputCount = WebRsp_RunDisplayList(sMatrixList, sOutput, 12, &sUnsupportedCount);
+    return sOutputCount;
+}
+
 RSP_SMOKE_EXPORT s32 WebRsp_TestUnsupportedCount(void) {
     return sUnsupportedCount;
+}
+
+RSP_SMOKE_EXPORT uintptr_t WebRsp_TestOutputPtr(void) {
+    return (uintptr_t)sOutput;
 }
 
 RSP_SMOKE_EXPORT f32 WebRsp_TestVertexX(s32 index) {
@@ -59,8 +88,4 @@ RSP_SMOKE_EXPORT f32 WebRsp_TestVertexG(s32 index) {
 
 RSP_SMOKE_EXPORT f32 WebRsp_TestVertexB(s32 index) {
     return (index >= 0 && index < sOutputCount) ? sOutput[index].b : -1.0f;
-}
-
-RSP_SMOKE_EXPORT uintptr_t WebRsp_TestOutputPtr(void) {
-    return (uintptr_t)sOutput;
 }

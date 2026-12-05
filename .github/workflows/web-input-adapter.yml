@@ -9,6 +9,7 @@ on:
       - "include/padmgr.h"
       - "include/libu64/pad.h"
       - "src/libu64/pad.c"
+      - "src/libultra/gu/mtxutil.c"
       - "src/code/sys_math_atan.c"
       - "src/code/sys_math3d.c"
       - "src/code/z_skin_matrix.c"
@@ -21,6 +22,7 @@ on:
       - "include/padmgr.h"
       - "include/libu64/pad.h"
       - "src/libu64/pad.c"
+      - "src/libultra/gu/mtxutil.c"
       - "src/code/sys_math_atan.c"
       - "src/code/sys_math3d.c"
       - "src/code/z_skin_matrix.c"
@@ -34,7 +36,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Compilar y probar entrada, matematicas y RSP parcial
+    name: Compilar y probar entrada, matrices y RSP parcial en WASM
     runs-on: ubuntu-latest
     steps:
       - name: Obtener codigo fuente
@@ -48,7 +50,7 @@ jobs:
 
       - name: Compilar adaptador, RSP parcial y codigo C original
         run: |
-          emcc src/libu64/pad.c src/code/sys_math_atan.c src/code/sys_math3d.c src/code/z_skin_matrix.c web/port/padmgr_web.c web/port/rsp_gbi_web.c web/input-test/pad_smoke.c web/input-test/rsp_smoke.c \
+          emcc src/libu64/pad.c src/code/sys_math_atan.c src/code/sys_math3d.c src/code/z_skin_matrix.c src/libultra/gu/mtxutil.c web/port/padmgr_web.c web/port/rsp_gbi_web.c web/input-test/pad_smoke.c web/input-test/rsp_smoke.c \
             -Iinclude -I. \
             -D_LANGUAGE_C -DF3DEX_GBI_2 -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
@@ -57,7 +59,7 @@ jobs:
             -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -Wl,--gc-sections \
             -o web/input-test/pad-smoke.js
 
-      - name: Probar adaptador y decodificador F3DEX2
+      - name: Probar adaptador, listas F3DEX2 y matrices 16.16
         working-directory: web/input-test
         run: node smoke_test.cjs
 

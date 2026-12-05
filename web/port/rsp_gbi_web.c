@@ -1,10 +1,16 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "web/port/rsp_gbi_web.h"
 
 typedef struct WebRspState {
     const Vtx* vertexCache[WEB_RSP_VERTEX_CACHE_SIZE];
+    f32 modelViewStack[32][4][4];
+    f32 projectionStack[4][4][4];
+    s32 modelViewDepth;
+    s32 projectionDepth;
+    s32 hasMatrix;
     WebRspVertex* output;
     s32 outputCapacity;
     s32 outputCount;
@@ -12,11 +18,84 @@ typedef struct WebRspState {
     s32 commandBudget;
 } WebRspState;
 
+static void WebRsp_SetIdentity(f32 matrix[4][4]) {
+    s32 row;
+    s32 column;
+
+    for (row = 0; row < 4; row++) {
+        for (column = 0; column < 4; column++) {
+            matrix[row][column] = (row == column) ? 1.0f : 0.0f;
+        }
+    }
+}
+
+/*
+ * Reconstruct Mtx using the exact split integer/fraction layout consumed by
+ * the original Matrix_MtxToMtxF / guMtxL2F helpers.
+ */
+static void WebRsp_MtxToFloat(const Mtx* source, f32 output[4][4]) {
+    const u16* intPart = (const u16*)&source->m[0][0];
+    const u16* fracPart = (const u16*)&source->m[2][0];
+    f32 values[16];
+    s32 i;
+
+    for (i = 0; i < 16; i++) {
+        u32 fixedBits = ((u32)intPart[i] << 16) | (u32)fracPart[i];
+        values[i] = (f32)((s32)fixedBits) * (1.0f / 65536.0f);
+    }
+
+    output[0][0] = values[0];
+    output[1][0] = values[1];
+    output[2][0] = values[2];
+    output[3][0] = values[3];
+
+    output[0][1] = values[4];
+    output[1][1] = values[5];
+    output[2][1] = values[6];
+    output[3][1] = values[7];
+
+    output[0][2] = values[8];
+    output[1][2] = values[9];
+    output[2][2] = values[10];
+    output[3][2] = values[11];
+
+    output[0][3] = values[12];
+    output[1][3] = values[13];
+    output[2][3] = values[14];
+    output[3][3] = values[15];
+}
+
+static void WebRsp_MultiplyMatrix(const f32 left[4][4], const f32 right[4][4], f32 output[4][4]) {
+    f32 result[4][4];
+    s32 row;
+    s32 column;
+    s32 k;
+
+    for (row = 0; row < 4; row++) {
+        for (column = 0; column < 4; column++) {
+            result[row][column] = 0.0f;
+            for (k = 0; k < 4; k++) {
+                result[row][column] += left[row][k] * right[k][column];
+            }
+        }
+    }
+    memcpy(output, result, sizeof(result));
+}
+
+static void WebRsp_TransformPoint(const f32 matrix[4][4], const f32 source[4], f32 output[4]) {
+    s32 row;
+    s32 column;
+
+    for (row = 0; row < 4; row++) {
+        output[row] = 0.0f;
+        for (column = 0; column < 4; column++) {
+            output[row] += matrix[row][column] * source[column];
+        }
+    }
+}
+
 static u32 WebRsp_DecodeVertexIndex(u32 encodedIndex) {
-    /*
-     * The repository's F3DEX_GBI_2 header also enables F3DEX_GBI, whose
-     * __gsSP1Triangle_w1f macro stores each vertex-cache index multiplied by 2.
-     */
+    /* F3DEX_GBI_2 enables F3DEX_GBI in gbi.h; indices are multiplied by 2. */
     return encodedIndex / 2U;
 }
 
@@ -34,6 +113,9 @@ static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
     for (i = 0; i < 3; i++) {
         const Vtx* source;
         WebRspVertex* dest;
+        f32 inputPosition[4];
+        f32 eyePosition[4];
+        f32 clipPosition[4];
 
         if (indices[i] >= WEB_RSP_VERTEX_CACHE_SIZE) {
             return -4;
@@ -43,16 +125,84 @@ static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
             return -4;
         }
 
-        dest = &state->output[state->outputCount++];
-        dest->x = (f32)source->v.ob[0] / 1024.0f;
-        dest->y = (f32)source->v.ob[1] / 1024.0f;
-        dest->z = (f32)source->v.ob[2] / 32768.0f;
+        if (state->hasMatrix) {
+            inputPosition[0] = (f32)source->v.ob[0];
+            inputPosition[1] = (f32)source->v.ob[1];
+            inputPosition[2] = (f32)source->v.ob[2];
+            inputPosition[3] = 1.0f;
+
+            WebRsp_TransformPoint(state->modelViewStack[state->modelViewDepth], inputPosition, eyePosition);
+            WebRsp_TransformPoint(state->projectionStack[state->projectionDepth], eyePosition, clipPosition);
+
+            if (clipPosition[3] != 0.0f) {
+                clipPosition[0] /= clipPosition[3];
+                clipPosition[1] /= clipPosition[3];
+                clipPosition[2] /= clipPosition[3];
+            }
+
+            dest = &state->output[state->outputCount++];
+            dest->x = clipPosition[0];
+            dest->y = clipPosition[1];
+            dest->z = clipPosition[2];
+        } else {
+            dest = &state->output[state->outputCount++];
+            dest->x = (f32)source->v.ob[0] / 1024.0f;
+            dest->y = (f32)source->v.ob[1] / 1024.0f;
+            dest->z = (f32)source->v.ob[2] / 32768.0f;
+        }
+
         dest->r = (f32)source->v.cn[0] / 255.0f;
         dest->g = (f32)source->v.cn[1] / 255.0f;
         dest->b = (f32)source->v.cn[2] / 255.0f;
         dest->a = (f32)source->v.cn[3] / 255.0f;
     }
 
+    return 0;
+}
+
+static s32 WebRsp_LoadMatrix(WebRspState* state, u32 commandWord, u32 matrixAddress) {
+    const Mtx* source = (const Mtx*)(uintptr_t)matrixAddress;
+    f32 incoming[4][4];
+    u32 flags = (commandWord & 0xFF) ^ G_MTX_PUSH;
+    s32 isProjection = (flags & G_MTX_PROJECTION) != 0;
+    s32 load = (flags & G_MTX_LOAD) != 0;
+    s32 push = (flags & G_MTX_PUSH) != 0;
+    f32 (*current)[4];
+
+    if (source == NULL) {
+        return -9;
+    }
+
+    if (isProjection) {
+        if (push) {
+            if (state->projectionDepth + 1 >= 4) {
+                return -10;
+            }
+            memcpy(state->projectionStack[state->projectionDepth + 1],
+                   state->projectionStack[state->projectionDepth], sizeof(incoming));
+            state->projectionDepth++;
+        }
+        current = state->projectionStack[state->projectionDepth];
+    } else {
+        if (push) {
+            if (state->modelViewDepth + 1 >= 32) {
+                return -10;
+            }
+            memcpy(state->modelViewStack[state->modelViewDepth + 1],
+                   state->modelViewStack[state->modelViewDepth], sizeof(incoming));
+            state->modelViewDepth++;
+        }
+        current = state->modelViewStack[state->modelViewDepth];
+    }
+
+    WebRsp_MtxToFloat(source, incoming);
+    if (load) {
+        memcpy(current, incoming, sizeof(incoming));
+    } else {
+        WebRsp_MultiplyMatrix(current, incoming, current);
+    }
+
+    state->hasMatrix = 1;
     return 0;
 }
 
@@ -85,6 +235,29 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
             case G_SPNOOP:
                 break;
 
+            case G_MTX:
+                result = WebRsp_LoadMatrix(state, w0, w1);
+                if (result < 0) {
+                    return result;
+                }
+                break;
+
+            case G_POPMTX: {
+                u32 count = w1 / 64U;
+
+                if (count == 0) {
+                    count = 1;
+                }
+                while (count-- > 0) {
+                    if (state->modelViewDepth <= 0) {
+                        return -11;
+                    }
+                    state->modelViewDepth--;
+                }
+                state->hasMatrix = 1;
+                break;
+            }
+
             case G_VTX: {
                 u32 count = (w0 >> 12) & 0xFF;
                 u32 vertexEnd = (w0 >> 1) & 0x7F;
@@ -112,7 +285,7 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
             }
 
-            case (u8)G_TRI1:
+            case G_TRI1:
                 result = WebRsp_EmitTriangle(state, w0 & 0x00FFFFFF);
                 if (result != 0) {
                     return result;
@@ -120,7 +293,7 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
 
 #if defined(G_TRI2)
-            case (u8)G_TRI2:
+            case G_TRI2:
                 result = WebRsp_EmitTriangle(state, w0 & 0x00FFFFFF);
                 if (result == 0) {
                     result = WebRsp_EmitTriangle(state, w1);
@@ -150,14 +323,10 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
             }
 
-            case (u8)G_ENDDL:
+            case G_ENDDL:
                 return 0;
 
             default:
-                /*
-                 * Keep running for this first geometry-only stage so the
-                 * decoder can report how much of a real list is not handled.
-                 */
                 state->unsupportedCommands++;
                 break;
         }
@@ -173,6 +342,8 @@ s32 WebRsp_RunDisplayList(const Gfx* displayList, WebRspVertex* output, s32 outp
         return -1;
     }
 
+    WebRsp_SetIdentity(state.modelViewStack[0]);
+    WebRsp_SetIdentity(state.projectionStack[0]);
     state.output = output;
     state.outputCapacity = outputCapacity;
     state.commandBudget = 100000;
