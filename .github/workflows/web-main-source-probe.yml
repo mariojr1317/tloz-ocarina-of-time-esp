@@ -1,0 +1,43 @@
+name: Web Main Source Compatibility Probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/code/main.c"
+      - "src/code/irqmgr.c"
+      - "src/code/sched.c"
+      - "src/code/graph.c"
+      - "include/**"
+      - "web/probe_main_sources.sh"
+      - ".github/workflows/web-main-source-probe.yml"
+  pull_request:
+    paths:
+      - "src/code/main.c"
+      - "src/code/irqmgr.c"
+      - "src/code/sched.c"
+      - "src/code/graph.c"
+      - "include/**"
+      - "web/probe_main_sources.sh"
+      - ".github/workflows/web-main-source-probe.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    name: Compile original Main, IRQ, scheduler and graph units
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+      - name: Compile central game code to wasm32 objects
+        run: bash web/probe_main_sources.sh
+      - name: Upload wasm32 objects
+        uses: actions/upload-artifact@v4
+        with:
+          name: oot-main-wasm32-source-probe
+          path: build/web-main-probe/*.o
+          if-no-files-found: error
