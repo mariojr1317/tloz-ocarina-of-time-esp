@@ -60,3 +60,7 @@ RSP_SMOKE_EXPORT f32 WebRsp_TestVertexG(s32 index) {
 RSP_SMOKE_EXPORT f32 WebRsp_TestVertexB(s32 index) {
     return (index >= 0 && index < sOutputCount) ? sOutput[index].b : -1.0f;
 }
+
+RSP_SMOKE_EXPORT uintptr_t WebRsp_TestOutputPtr(void) {
+    return (uintptr_t)sOutput;
+}

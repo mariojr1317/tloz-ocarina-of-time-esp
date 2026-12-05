@@ -23,7 +23,7 @@ canvas { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; backgro
 </head>
 <body>
 <h1>Diagnóstico WASM del port</h1>
-<p class="notice"><strong>Esto todavía no es Ocarina of Time jugable.</strong> Es una prueba técnica que compila el adaptador de mando y un decodificador parcial de listas F3DEX2, usando estructuras y macros del código decompilado. La escena de triángulo es un test de comandos, no una escena del juego.</p>
+<p class="notice"><strong>Esto todavía no es Ocarina of Time jugable.</strong> Es una prueba técnica que compila el adaptador de mando y un decodificador parcial de listas F3DEX2, usando estructuras y macros del código decompilado. El triángulo mostrado es un test de comandos, no una escena del juego.</p>
 <main>
 <section>
 <h2>Botones N64</h2>
@@ -51,10 +51,10 @@ canvas { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; backgro
 <p id="gamepad">Gamepad: esperando conexión</p>
 </section>
 <section>
-<h2>Salida del decodificador F3DEX2</h2>
-<canvas id="rsp-preview" width="480" height="360" aria-label="Triángulo de prueba decodificado desde una lista F3DEX2"></canvas>
+<h2>Salida F3DEX2 → WebGL2</h2>
+<canvas id="rsp-preview" width="480" height="360" aria-label="Triángulo de prueba renderizado en WebGL2 desde una lista F3DEX2"></canvas>
 <p id="rsp-state" class="status">Esperando módulo WASM…</p>
-<small>El decodificador actual entiende llamadas a listas, carga de vértices y comandos TRI1/TRI2. Aún no transforma matrices, ilumina, carga texturas ni procesa el RDP.</small>
+<small>Por ahora se rasteriza geometría triangular con color por vértice. No hay matrices RSP, iluminación, texturas, combinadores ni comandos RDP completos.</small>
 </section>
 </main>
 <script src="./pad-smoke.js"></script>
@@ -69,8 +69,11 @@ const stateNode = document.getElementById("state");
 const gamepadNode = document.getElementById("gamepad");
 const rspNode = document.getElementById("rsp-state");
 const rspCanvas = document.getElementById("rsp-preview");
-const rspContext = rspCanvas.getContext("2d");
 let ModuleRef = null;
+let gl = null;
+let rspProgram = null;
+let rspBuffer = null;
+let rspVao = null;
 
 window.addEventListener("keydown", (event) => {
   if (event.code in BUTTONS || ["KeyW","KeyA","KeyS","KeyD"].includes(event.code)) event.preventDefault();
@@ -118,58 +121,82 @@ function readGamepad() {
     id: pad.id
   };
 }
+function compileShader(type, source) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const message = gl.getShaderInfoLog(shader);
+    gl.deleteShader(shader);
+    throw new Error("Shader WebGL: " + message);
+  }
+  return shader;
+}
+function initWebGL() {
+  gl = rspCanvas.getContext("webgl2", { alpha: false, antialias: true, depth: true });
+  if (!gl) throw new Error("Este navegador no pudo crear un contexto WebGL2.");
+  const vertexSource = `#version 300 es
+    in vec3 aPosition;
+    in vec4 aColor;
+    out vec4 vColor;
+    void main() {
+      gl_Position = vec4(aPosition, 1.0);
+      vColor = aColor;
+    }`;
+  const fragmentSource = `#version 300 es
+    precision mediump float;
+    in vec4 vColor;
+    out vec4 outColor;
+    void main() {
+      outColor = vColor;
+    }`;
+  const vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource);
+  const fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+  rspProgram = gl.createProgram();
+  gl.attachShader(rspProgram, vertexShader);
+  gl.attachShader(rspProgram, fragmentShader);
+  gl.linkProgram(rspProgram);
+  if (!gl.getProgramParameter(rspProgram, gl.LINK_STATUS)) {
+    throw new Error("Programa WebGL: " + gl.getProgramInfoLog(rspProgram));
+  }
+  gl.deleteShader(vertexShader);
+  gl.deleteShader(fragmentShader);
+
+  rspVao = gl.createVertexArray();
+  rspBuffer = gl.createBuffer();
+  gl.bindVertexArray(rspVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, rspBuffer);
+  const positionLocation = gl.getAttribLocation(rspProgram, "aPosition");
+  const colorLocation = gl.getAttribLocation(rspProgram, "aColor");
+  gl.enableVertexAttribArray(positionLocation);
+  gl.vertexAttribPointer(positionLocation, 3, gl.FLOAT, false, 7 * 4, 0);
+  gl.enableVertexAttribArray(colorLocation);
+  gl.vertexAttribPointer(colorLocation, 4, gl.FLOAT, false, 7 * 4, 3 * 4);
+  gl.bindVertexArray(null);
+}
 function renderRspSmoke() {
   const count = ModuleRef._WebRsp_TestRun();
   const unsupported = ModuleRef._WebRsp_TestUnsupportedCount();
-  rspContext.clearRect(0, 0, rspCanvas.width, rspCanvas.height);
-  rspContext.fillStyle = "#101a2d";
-  rspContext.fillRect(0, 0, rspCanvas.width, rspCanvas.height);
-  rspContext.strokeStyle = "#33425c";
-  rspContext.lineWidth = 1;
-  rspContext.beginPath();
-  rspContext.moveTo(rspCanvas.width / 2, 0);
-  rspContext.lineTo(rspCanvas.width / 2, rspCanvas.height);
-  rspContext.moveTo(0, rspCanvas.height / 2);
-  rspContext.lineTo(rspCanvas.width, rspCanvas.height / 2);
-  rspContext.stroke();
-
   if (count < 3) {
     rspNode.textContent = "El decodificador devolvió un error: " + count;
     return;
   }
 
-  const points = [];
-  for (let i = 0; i < 3; i++) {
-    const x = ModuleRef["_WebRsp_TestVertexX"](i);
-    const y = ModuleRef["_WebRsp_TestVertexY"](i);
-    points.push({
-      x: (x + 1) * rspCanvas.width / 2,
-      y: (1 - y) * rspCanvas.height / 2
-    });
-  }
-
-  const red = Math.round(ModuleRef._WebRsp_TestVertexR(0) * 255);
-  const green = Math.round(ModuleRef._WebRsp_TestVertexG(1) * 255);
-  const blue = Math.round(ModuleRef._WebRsp_TestVertexB(2) * 255);
-  const gradient = rspContext.createLinearGradient(points[0].x, points[0].y, points[2].x, points[2].y);
-  gradient.addColorStop(0, "rgb(" + red + ",40,30)");
-  gradient.addColorStop(0.5, "rgb(30," + green + ",40)");
-  gradient.addColorStop(1, "rgb(30,40," + blue + ")");
-
-  rspContext.beginPath();
-  rspContext.moveTo(points[0].x, points[0].y);
-  rspContext.lineTo(points[1].x, points[1].y);
-  rspContext.lineTo(points[2].x, points[2].y);
-  rspContext.closePath();
-  rspContext.fillStyle = gradient;
-  rspContext.fill();
-  rspContext.strokeStyle = "#e7edf7";
-  rspContext.lineWidth = 2;
-  rspContext.stroke();
+  const pointer = ModuleRef._WebRsp_TestOutputPtr() >>> 2;
+  const vertices = ModuleRef.HEAPF32.subarray(pointer, pointer + count * 7);
+  gl.viewport(0, 0, rspCanvas.width, rspCanvas.height);
+  gl.clearColor(0.04, 0.07, 0.12, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(rspProgram);
+  gl.bindVertexArray(rspVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, rspBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+  gl.drawArrays(gl.TRIANGLES, 0, count);
+  gl.bindVertexArray(null);
 
   rspNode.textContent =
     (count / 3) + " triángulo decodificado · " +
-    count + " vértices emitidos · " +
+    count + " vértices enviados a WebGL2 · " +
     unsupported + " comandos no implementados";
 }
 function update() {
@@ -181,10 +208,8 @@ function update() {
     x: Math.max(-80, Math.min(80, keyboard.x + (pad ? pad.x : 0))),
     y: Math.max(-80, Math.min(80, keyboard.y + (pad ? pad.y : 0)))
   };
-
   ModuleRef._WebPadMgr_SetController(0, input.buttons, input.x, input.y);
   ModuleRef._PadSmoke_Poll();
-
   const current = ModuleRef._PadSmoke_CurrentButtons();
   const pressed = ModuleRef._PadSmoke_PressedButtons();
   const released = ModuleRef._PadSmoke_ReleasedButtons();
@@ -209,11 +234,12 @@ function update() {
 createPadModule().then((module) => {
   ModuleRef = module;
   ModuleRef._PadSmoke_Init();
+  initWebGL();
   renderRspSmoke();
   requestAnimationFrame(update);
 }).catch((error) => {
   stateNode.textContent = "Error al iniciar WASM: " + error;
-  rspNode.textContent = "No se pudo cargar el módulo WASM.";
+  rspNode.textContent = String(error);
 });
 </script>
 </body>
