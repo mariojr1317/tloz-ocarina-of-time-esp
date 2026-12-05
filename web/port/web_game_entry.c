@@ -19,6 +19,7 @@
 #endif
 
 extern s32 WebDmaMgr_IsReady(void);
+extern s32 WebAssets_LoadAllOverlayStatics(void);
 extern OSViMode osViModeNtscLan1;
 
 /*
@@ -69,6 +70,16 @@ WEB_GAME_EXPORT void WebGame_Start(void) {
 
     if (WebDmaMgr_IsReady() == 0) {
         sWebGameStartupError = -1;
+        return;
+    }
+
+    /*
+     * Overlay-local textures, vertices and display lists are not synthetic
+     * defaults: restore them from the matching original ROM before any game
+     * state or actor can draw.
+     */
+    if (WebAssets_LoadAllOverlayStatics() != 0) {
+        sWebGameStartupError = -4;
         return;
     }
 
