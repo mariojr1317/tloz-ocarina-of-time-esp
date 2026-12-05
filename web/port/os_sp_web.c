@@ -49,13 +49,16 @@ void osSpTaskStartGo(OSTask* task) {
             sLastVertexCount = sLastResult;
         }
         WebRsp_GetLastDiagnostics(&diagnostics);
-        if (diagnostics.hasRdpFullSync) {
-            (void)WebOS_PostEvent(OS_EVENT_DP);
-        }
     }
 
     sSpStatus = SP_STATUS_HALT | SP_STATUS_BROKE | SP_STATUS_TASKDONE;
     (void)WebOS_PostEvent(OS_EVENT_SP);
+    if (task->t.type == M_GFXTASK && task->t.data_ptr != NULL) {
+        WebRsp_GetLastDiagnostics(&diagnostics);
+        if (diagnostics.hasRdpFullSync) {
+            (void)WebOS_PostEvent(OS_EVENT_DP);
+        }
+    }
 }
 
 void osSpTaskYield(void) {
