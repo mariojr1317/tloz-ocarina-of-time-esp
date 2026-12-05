@@ -44,7 +44,7 @@ jobs:
             -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
             -std=gnu11 -O2 -fno-strict-aliasing \
-            -sNO_ENTRY=1 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 \
+            -sNO_ENTRY=1 -sMODULARIZE=1 -sEXPORT_NAME=createPadModule \\\n            -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 \
             -o web/input-test/pad-smoke.js
 
       - name: Probar comportamiento de botones y stick
