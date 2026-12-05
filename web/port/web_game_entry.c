@@ -45,7 +45,7 @@ WEB_GAME_EXPORT void WebGame_Start(void) {
     }
 
     osCreateThread(&sWebMainThread, 1, Main, NULL, STACK_TOP(sWebMainStack), 10);
-    if (sWebMainThread.state == OS_STATE_STOPPED) {
+    if (sWebMainThread.id != 1) {
         sWebGameStartupError = -2;
         return;
     }
