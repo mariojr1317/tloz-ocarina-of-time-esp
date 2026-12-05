@@ -27,7 +27,6 @@ SOURCES=(
   src/code/z_play.c
   src/code/z_scene.c
   src/code/z_room.c
-  src/code/z_actor.c
   src/boot/viconfig.c
   src/boot/yaz0.c
   src/libultra/io/vimodentsclan1.c
@@ -58,5 +57,5 @@ for source in "${SOURCES[@]}"; do
   echo "WASM bootstrap source: ${source}"
   emcc "${FLAGS[@]}" "${ROOT}/${source}" -o "$object"
 done
-echo "Original startup, game/actor source units, and browser adapters compile to wasm32 objects (not a linked game):"
+echo "Original startup/game-state/scene units and browser adapters compile to wasm32 objects (not a linked game). Actor/gameplay object sources require generated assets from the matching baserom."
 ls -lh "$OUT"
