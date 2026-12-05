@@ -9,6 +9,7 @@ local ROM overlay bytes before the original game starts.
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 from pathlib import Path
 import re
@@ -74,6 +75,121 @@ def load_segment_info(csv_path: Path) -> dict[str, tuple[int, int]]:
                 vram_start = int(vram_text, 16) if vram_text else 0
                 result[name] = (index, vram_start)
     return result
+
+
+
+def load_preprocessor_macros(root: Path, version: str) -> dict[str, int]:
+    version_header = (root / "include" / "versions.h").read_text(encoding="utf-8")
+    macros = {
+        name: int(value, 0)
+        for name, value in re.findall(
+            r"^\s*#\s*define\s+([A-Za-z_]\w*)\s+([0-9]+)\b",
+            version_header,
+            re.MULTILINE,
+        )
+    }
+    version_macro = version.upper().replace("-", "_")
+    if version_macro not in macros:
+        raise RuntimeError(f"Cannot resolve OOT_VERSION macro for {version}")
+    macros.update({
+        "OOT_VERSION": macros[version_macro],
+        "PLATFORM_N64": 0,
+        "PLATFORM_GC": 1,
+        "PLATFORM_IQUE": 0,
+        "PLATFORM_WEB": 1,
+        "DEBUG_FEATURES": 0,
+        "NON_MATCHING": 1,
+        "AVOID_UB": 1,
+        "_LANGUAGE_C": 1,
+        "__GNUC__": 1,
+        "__STDC__": 1,
+    })
+    return macros
+
+
+def evaluate_preprocessor_condition(expression: str, macros: dict[str, int]) -> bool:
+    expression = re.sub(r"/\*.*?\*/|//.*", "", expression).strip()
+    expression = re.sub(
+        r"\bdefined\s*\(\s*([A-Za-z_]\w*)\s*\)",
+        lambda match: "1" if match.group(1) in macros else "0",
+        expression,
+    )
+    expression = re.sub(
+        r"\bdefined\s+([A-Za-z_]\w*)",
+        lambda match: "1" if match.group(1) in macros else "0",
+        expression,
+    )
+    expression = re.sub(
+        r"\b[A-Za-z_]\w*\b",
+        lambda match: str(macros.get(match.group(0), 0)),
+        expression,
+    )
+    expression = expression.replace("&&", " and ").replace("||", " or ")
+    expression = re.sub(r"!(?!=)", " not ", expression)
+    expression = expression.strip()
+    if not expression:
+        return False
+    if not re.fullmatch(r"[0-9a-fA-FxXbBoO_ ()<>=!&|+*/%~.\-andornot]+", expression):
+        raise RuntimeError(f"Unsupported C preprocessor expression: {expression}")
+    try:
+        return bool(eval(expression, {"__builtins__": {}}, {}))
+    except Exception as exc:
+        raise RuntimeError(f"Cannot evaluate C preprocessor expression: {expression}") from exc
+
+
+def active_include_line_starts(source_text: str, macros: dict[str, int]) -> set[int]:
+    active = True
+    # Frames contain (parent-active, any-branch-taken, saw-else).
+    stack: list[list[object]] = []
+    active_starts: set[int] = set()
+    offset = 0
+
+    for line in source_text.splitlines(keepends=True):
+        directive = re.match(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$", line)
+        if directive is not None:
+            kind = directive.group(1)
+            expression = directive.group(2).strip()
+            if kind in {"if", "ifdef", "ifndef"}:
+                parent_active = active
+                if kind == "ifdef":
+                    condition = expression.split()[0] in macros
+                elif kind == "ifndef":
+                    condition = expression.split()[0] not in macros
+                else:
+                    condition = evaluate_preprocessor_condition(expression, macros)
+                stack.append([parent_active, bool(condition), False])
+                active = parent_active and bool(condition)
+            elif kind == "elif":
+                if not stack:
+                    raise RuntimeError("Unexpected #elif while preparing overlay sources")
+                parent_active, taken, saw_else = stack[-1]
+                if saw_else:
+                    raise RuntimeError("Unexpected #elif after #else while preparing overlay sources")
+                condition = False if taken else evaluate_preprocessor_condition(expression, macros)
+                stack[-1][1] = bool(taken) or bool(condition)
+                active = bool(parent_active) and bool(condition)
+            elif kind == "else":
+                if not stack:
+                    raise RuntimeError("Unexpected #else while preparing overlay sources")
+                parent_active, taken, saw_else = stack[-1]
+                if saw_else:
+                    raise RuntimeError("Duplicate #else while preparing overlay sources")
+                stack[-1][2] = True
+                active = bool(parent_active) and not bool(taken)
+                stack[-1][1] = True
+            elif kind == "endif":
+                if not stack:
+                    raise RuntimeError("Unexpected #endif while preparing overlay sources")
+                parent_active, _, _ = stack.pop()
+                active = bool(parent_active)
+        elif active and INCLUDE_RE.search(line):
+            active_starts.add(offset + len(line) - len(line.lstrip()))
+
+        offset += len(line)
+
+    if stack:
+        raise RuntimeError("Unclosed #if in original overlay source")
+    return active_starts
 
 
 def find_resource(xml_path: Path, overlay: str, resource_name: str) -> ET.Element:
@@ -159,6 +275,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
     stub_root = output / "asset_stubs"
     source_root = output / "generated_sources"
     overlay_sources = sorted((root / "src/overlays").rglob("*.c"))
+    macros = load_preprocessor_macros(root, version)
     loaders: list[tuple[str, int, list[dict[str, object]]]] = []
     prepared_sources: list[str] = []
 
@@ -167,7 +284,12 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
         if source_rel.endswith(".inc.c"):
             continue
         source_text = source_path.read_text(encoding="utf-8")
-        include_matches = list(INCLUDE_RE.finditer(source_text))
+        active_starts = active_include_line_starts(source_text, macros)
+        include_matches = [
+            match
+            for match in INCLUDE_RE.finditer(source_text)
+            if source_text.rfind("\n", 0, match.start()) + 1 in active_starts
+        ]
         if not include_matches:
             continue
 
