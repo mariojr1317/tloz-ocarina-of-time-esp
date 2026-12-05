@@ -1,70 +1,29 @@
 #include "ultra64.h"
-
-/*
- * Initial single-threaded browser message queues.
- *
- * FIFO, front insertion and nonblocking full/empty results are implemented.
- * A blocking send/receive is deliberately rejected until the OSThread fiber
- * scheduler is integrated; spinning or sleeping inside the browser event loop
- * would deadlock or lose the caller's continuation.
- */
-
+#include "web/port/os_thread_web.h"
 void osCreateMesgQueue(OSMesgQueue* mq, OSMesg* msg, s32 count) {
-    if (mq == NULL) {
-        return;
-    }
-
-    mq->mtqueue = NULL;
-    mq->fullqueue = NULL;
-    mq->validCount = 0;
-    mq->first = 0;
-    mq->msgCount = (count > 0) ? count : 0;
-    mq->msg = msg;
+    if (!mq) return;
+    mq->mtqueue = NULL; mq->fullqueue = NULL; mq->validCount = 0; mq->first = 0;
+    mq->msgCount = count > 0 ? count : 0; mq->msg = msg;
 }
-
 s32 osSendMesg(OSMesgQueue* mq, OSMesg msg, s32 flag) {
-    if (mq == NULL || mq->msg == NULL || mq->msgCount <= 0) {
-        return -1;
-    }
-    if (mq->validCount >= mq->msgCount) {
-        (void)flag;
-        return -1;
-    }
-
-    mq->msg[(mq->first + mq->validCount) % mq->msgCount] = msg;
-    mq->validCount++;
-    return 0;
+    if (!mq || !mq->msg || mq->msgCount <= 0) return -1;
+    while (mq->validCount >= mq->msgCount)
+        if (flag != OS_MESG_BLOCK || WebOsThread_BlockCurrent((OSThread**)&mq->fullqueue) != 0) return -1;
+    mq->msg[(mq->first + mq->validCount) % mq->msgCount] = msg; mq->validCount++;
+    WebOsThread_WakeOne((OSThread**)&mq->mtqueue); WebOsThread_MaybePreempt(); return 0;
 }
-
 s32 osRecvMesg(OSMesgQueue* mq, OSMesg* msg, s32 flag) {
-    if (mq == NULL || mq->msg == NULL || mq->msgCount <= 0) {
-        return -1;
-    }
-    if (mq->validCount <= 0) {
-        (void)flag;
-        return -1;
-    }
-
-    if (msg != NULL) {
-        *msg = mq->msg[mq->first];
-    }
-
-    mq->first = (mq->first + 1) % mq->msgCount;
-    mq->validCount--;
-    return 0;
+    if (!mq || !mq->msg || mq->msgCount <= 0) return -1;
+    while (mq->validCount <= 0)
+        if (flag != OS_MESG_BLOCK || WebOsThread_BlockCurrent((OSThread**)&mq->mtqueue) != 0) return -1;
+    if (msg) *msg = mq->msg[mq->first];
+    mq->first = (mq->first + 1) % mq->msgCount; mq->validCount--;
+    WebOsThread_WakeOne((OSThread**)&mq->fullqueue); WebOsThread_MaybePreempt(); return 0;
 }
-
 s32 osJamMesg(OSMesgQueue* mq, OSMesg msg, s32 flag) {
-    if (mq == NULL || mq->msg == NULL || mq->msgCount <= 0) {
-        return -1;
-    }
-    if (mq->validCount >= mq->msgCount) {
-        (void)flag;
-        return -1;
-    }
-
-    mq->first = (mq->first + mq->msgCount - 1) % mq->msgCount;
-    mq->msg[mq->first] = msg;
-    mq->validCount++;
-    return 0;
+    if (!mq || !mq->msg || mq->msgCount <= 0) return -1;
+    while (mq->validCount >= mq->msgCount)
+        if (flag != OS_MESG_BLOCK || WebOsThread_BlockCurrent((OSThread**)&mq->fullqueue) != 0) return -1;
+    mq->first = (mq->first + mq->msgCount - 1) % mq->msgCount; mq->msg[mq->first] = msg; mq->validCount++;
+    WebOsThread_WakeOne((OSThread**)&mq->mtqueue); WebOsThread_MaybePreempt(); return 0;
 }

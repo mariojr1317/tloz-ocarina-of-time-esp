@@ -170,8 +170,10 @@ const createModule = require("./pad-smoke.js");
     // A standalone Emscripten executable verifies real C-stack switching.
     const fiberOutput = execFileSync(process.execPath, ["fiber-smoke.js"], { encoding: "utf8" });
     assert.ok(fiberOutput.includes("FIBER_LOG:ABCD"), "two independent fibers yield and resume in order");
+    const threadOutput = execFileSync(process.execPath, ["thread-smoke.js"], { encoding: "utf8" });
+    assert.ok(threadOutput.includes("THREAD_LOG:ABCD"), "priority scheduler blocks reader, wakes and resumes it");
 
-    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, nonblocking queues; standalone fibers: ABCD");
+    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, fibers and OSThread scheduler");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
