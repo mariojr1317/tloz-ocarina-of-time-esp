@@ -34,34 +34,42 @@ static void WebRsp_SetIdentity(f32 matrix[4][4]) {
  * the original Matrix_MtxToMtxF / guMtxL2F helpers.
  */
 static void WebRsp_MtxToFloat(const Mtx* source, f32 output[4][4]) {
-    const u16* intPart = (const u16*)&source->m[0][0];
-    const u16* fracPart = (const u16*)&source->m[2][0];
+    const u32* integerWords = (const u32*)&source->m[0][0];
+    const u32* fractionWords = (const u32*)&source->m[2][0];
     f32 values[16];
     s32 i;
 
-    for (i = 0; i < 16; i++) {
-        u32 fixedBits = ((u32)intPart[i] << 16) | (u32)fracPart[i];
-        values[i] = (f32)((s32)fixedBits) * (1.0f / 65536.0f);
+    /*
+     * Match libultra's guMtxL2F word reconstruction. Reading the 32-bit
+     * packed words (rather than a u16 overlay) preserves the values written
+     * by guMtxF2L on this little-endian WebAssembly target.
+     */
+    for (i = 0; i < 8; i++) {
+        u32 first = (integerWords[i] & 0xFFFF0000U) | ((fractionWords[i] >> 16) & 0xFFFFU);
+        u32 second = ((integerWords[i] << 16) & 0xFFFF0000U) | (fractionWords[i] & 0xFFFFU);
+
+        values[i * 2] = (f32)((s32)first) * (1.0f / 65536.0f);
+        values[i * 2 + 1] = (f32)((s32)second) * (1.0f / 65536.0f);
     }
 
     output[0][0] = values[0];
-    output[1][0] = values[1];
-    output[2][0] = values[2];
-    output[3][0] = values[3];
+    output[0][1] = values[1];
+    output[0][2] = values[2];
+    output[0][3] = values[3];
 
-    output[0][1] = values[4];
+    output[1][0] = values[4];
     output[1][1] = values[5];
-    output[2][1] = values[6];
-    output[3][1] = values[7];
+    output[1][2] = values[6];
+    output[1][3] = values[7];
 
-    output[0][2] = values[8];
-    output[1][2] = values[9];
+    output[2][0] = values[8];
+    output[2][1] = values[9];
     output[2][2] = values[10];
-    output[3][2] = values[11];
+    output[2][3] = values[11];
 
-    output[0][3] = values[12];
-    output[1][3] = values[13];
-    output[2][3] = values[14];
+    output[3][0] = values[12];
+    output[3][1] = values[13];
+    output[3][2] = values[14];
     output[3][3] = values[15];
 }
 
