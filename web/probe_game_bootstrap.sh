@@ -23,7 +23,10 @@ SOURCES=(
   src/code/title_setup.c
   web/port/z_game_dlftbls_web.c
   web/port/z_actor_dlftbls_web.c
+  web/port/z_effect_soft_sprite_dlftbls_web.c
   src/code/z_DLF.c
+  src/code/z_effect_soft_sprite.c
+  src/code/z_effect.c
   src/code/z_play.c
   src/code/z_scene.c
   src/code/z_room.c
