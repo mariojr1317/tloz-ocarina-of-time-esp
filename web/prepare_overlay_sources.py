@@ -48,6 +48,17 @@ COLLISION_TYPE_SIZES = {
 COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
 
 TYPE_SIZES = {
+    "Gfx": 8,
+    "Vtx": 16,
+    "Mtx": 64,
+    "u8": 1,
+    "s8": 1,
+    "u16": 2,
+    "s16": 2,
+    "u32": 4,
+    "s32": 4,
+    "u64": 8,
+    "s64": 8,
     "Vec3s": 6,
     "CollisionPoly": 0x10,
     "SurfaceType": 8,
