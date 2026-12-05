@@ -14,6 +14,10 @@ typedef struct WebRspState {
     s32 projectionDepth;
     s32 hasMatrix;
     u32 geometryMode;
+    u32 numLights;
+    Light_t lights[8];
+    Ambient_t ambient;
+    u8 hasAmbient;
     u32 primitiveColor;
     u32 environmentColor;
     u32 fogColor;
@@ -191,9 +195,65 @@ static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
             dest->z = (f32)source->v.ob[2] / 32768.0f;
         }
 
-        dest->r = (f32)source->v.cn[0] / 255.0f;
-        dest->g = (f32)source->v.cn[1] / 255.0f;
-        dest->b = (f32)source->v.cn[2] / 255.0f;
+        dest->u = (f32)source->v.tc[0] / 32.0f;
+        dest->v = (f32)source->v.tc[1] / 32.0f;
+
+        if ((state->geometryMode & G_LIGHTING) != 0 && state->hasAmbient) {
+            f32 normal[3] = {
+                (f32)(s8)source->v.cn[0] / 127.0f,
+                (f32)(s8)source->v.cn[1] / 127.0f,
+                (f32)(s8)source->v.cn[2] / 127.0f
+            };
+            f32 transformed[3];
+            f32 length;
+            f32 red = (f32)state->ambient.col[0] / 255.0f;
+            f32 green = (f32)state->ambient.col[1] / 255.0f;
+            f32 blue = (f32)state->ambient.col[2] / 255.0f;
+            u32 lightIndex;
+
+            if (state->hasMatrix) {
+                const f32 (*matrix)[4] = state->modelViewStack[state->modelViewDepth];
+                transformed[0] = matrix[0][0] * normal[0] + matrix[0][1] * normal[1] + matrix[0][2] * normal[2];
+                transformed[1] = matrix[1][0] * normal[0] + matrix[1][1] * normal[1] + matrix[1][2] * normal[2];
+                transformed[2] = matrix[2][0] * normal[0] + matrix[2][1] * normal[1] + matrix[2][2] * normal[2];
+                normal[0] = transformed[0];
+                normal[1] = transformed[1];
+                normal[2] = transformed[2];
+            }
+
+            length = normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2];
+            if (length > 0.000001f) {
+                f32 inverseLength = 1.0f / sqrtf(length);
+                normal[0] *= inverseLength;
+                normal[1] *= inverseLength;
+                normal[2] *= inverseLength;
+            }
+
+            for (lightIndex = 0; lightIndex < state->numLights && lightIndex < 8; lightIndex++) {
+                const Light_t* light = &state->lights[lightIndex];
+                f32 lx = (f32)light->dir[0] / 127.0f;
+                f32 ly = (f32)light->dir[1] / 127.0f;
+                f32 lz = (f32)light->dir[2] / 127.0f;
+                f32 intensity = normal[0] * lx + normal[1] * ly + normal[2] * lz;
+
+                if (intensity > 0.0f) {
+                    red += ((f32)light->col[0] / 255.0f) * intensity;
+                    green += ((f32)light->col[1] / 255.0f) * intensity;
+                    blue += ((f32)light->col[2] / 255.0f) * intensity;
+                }
+            }
+
+            if (red > 1.0f) red = 1.0f;
+            if (green > 1.0f) green = 1.0f;
+            if (blue > 1.0f) blue = 1.0f;
+            dest->r = red;
+            dest->g = green;
+            dest->b = blue;
+        } else {
+            dest->r = (f32)source->v.cn[0] / 255.0f;
+            dest->g = (f32)source->v.cn[1] / 255.0f;
+            dest->b = (f32)source->v.cn[2] / 255.0f;
+        }
         dest->a = (f32)source->v.cn[3] / 255.0f;
     }
 
@@ -333,6 +393,28 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 state->unsupportedCommands++;
                 break;
 
+            case G_MOVEMEM: {
+                u32 index = w0 & 0xFFU;
+                u32 offset = ((w0 >> 8) & 0xFFU) * 8U;
+                const u8* source = (const u8*)WebRsp_ResolveAddress(state, w1);
+
+                if (index == G_MV_LIGHT && source != NULL && offset >= 48U && ((offset - 48U) % 24U) == 0) {
+                    u32 lightSlot = (offset - 48U) / 24U;
+
+                    if (lightSlot < state->numLights && lightSlot < 8) {
+                        memcpy(&state->lights[lightSlot], source, sizeof(Light_t));
+                    } else if (lightSlot == state->numLights && lightSlot <= 8) {
+                        memcpy(&state->ambient, source, sizeof(Ambient_t));
+                        state->hasAmbient = 1;
+                    } else {
+                        state->unsupportedCommands++;
+                    }
+                } else {
+                    state->unsupportedCommands++;
+                }
+                break;
+            }
+
             case G_MOVEWORD: {
                 u32 index = (w0 >> 16) & 0xFFU;
                 u32 offset = w0 & 0xFFFFU;
@@ -341,6 +423,11 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                     u32 segment = offset / 4U;
                     state->segments[segment] = (uintptr_t)w1;
                     state->segmentMask |= (u16)(1U << segment);
+                } else if (index == G_MW_NUMLIGHT && offset == G_MWO_NUMLIGHT) {
+                    state->numLights = w1 / 24U;
+                    if (state->numLights > 8) {
+                        state->numLights = 8;
+                    }
                 } else {
                     state->unsupportedCommands++;
                 }
@@ -439,6 +526,7 @@ s32 WebRsp_RunDisplayList(const Gfx* displayList, WebRspVertex* output, s32 outp
     result = WebRsp_RunList(&state, displayList, 0);
 
     sWebRspLastDiagnostics.geometryMode = state.geometryMode;
+    sWebRspLastDiagnostics.numLights = state.numLights;
     sWebRspLastDiagnostics.primitiveColor = state.primitiveColor;
     sWebRspLastDiagnostics.environmentColor = state.environmentColor;
     sWebRspLastDiagnostics.fogColor = state.fogColor;

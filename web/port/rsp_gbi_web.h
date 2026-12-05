@@ -15,6 +15,8 @@ typedef struct WebRspVertex {
     f32 x;
     f32 y;
     f32 z;
+    f32 u;
+    f32 v;
     f32 r;
     f32 g;
     f32 b;
@@ -29,6 +31,7 @@ typedef struct WebRspDiagnostics {
     u32 combineMux0;
     u32 combineMux1;
     u32 unsupportedCommands;
+    u32 numLights;
     u8 hasPrimitiveColor;
     u8 hasEnvironmentColor;
     u8 hasFogColor;
