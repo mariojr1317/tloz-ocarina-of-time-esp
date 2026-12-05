@@ -1,6 +1,7 @@
 #include "web/port/padmgr_web.h"
 
 #include "libu64/pad.h"
+#include "skin_matrix.h"
 #include "sys_math.h"
 #include "sys_math3d.h"
 
@@ -67,8 +68,49 @@ PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Down(void) {
     return Math_Atan2S(0.0f, -1.0f);
 }
 
-/* Original 3D vector math routine from src/code/sys_math3d.c. */
+/* Original geometry routine from src/code/sys_math3d.c. */
 PAD_SMOKE_EXPORT f32 PadSmoke_VectorMagnitudeSquared(void) {
     Vec3f vector = { 3.0f, 4.0f, 12.0f };
     return Math3D_Vec3fMagnitudeSq(&vector);
+}
+
+/* Original skin-matrix routines from src/code/z_skin_matrix.c. */
+PAD_SMOKE_EXPORT f32 PadSmoke_TranslatedVectorX(void) {
+    MtxF matrix;
+    Vec3f source = { 1.0f, 2.0f, 3.0f };
+    Vec3f result;
+
+    SkinMatrix_SetTranslate(&matrix, 5.0f, -2.0f, 7.0f);
+    SkinMatrix_Vec3fMtxFMultXYZ(&matrix, &source, &result);
+    return result.x;
+}
+
+PAD_SMOKE_EXPORT f32 PadSmoke_TranslatedVectorY(void) {
+    MtxF matrix;
+    Vec3f source = { 1.0f, 2.0f, 3.0f };
+    Vec3f result;
+
+    SkinMatrix_SetTranslate(&matrix, 5.0f, -2.0f, 7.0f);
+    SkinMatrix_Vec3fMtxFMultXYZ(&matrix, &source, &result);
+    return result.y;
+}
+
+PAD_SMOKE_EXPORT f32 PadSmoke_TranslatedVectorZ(void) {
+    MtxF matrix;
+    Vec3f source = { 1.0f, 2.0f, 3.0f };
+    Vec3f result;
+
+    SkinMatrix_SetTranslate(&matrix, 5.0f, -2.0f, 7.0f);
+    SkinMatrix_Vec3fMtxFMultXYZ(&matrix, &source, &result);
+    return result.z;
+}
+
+PAD_SMOKE_EXPORT f32 PadSmoke_ScaledVectorZ(void) {
+    MtxF matrix;
+    Vec3f source = { 1.0f, 2.0f, 3.0f };
+    Vec3f result;
+
+    SkinMatrix_SetScale(&matrix, 2.0f, 3.0f, 4.0f);
+    SkinMatrix_Vec3fMtxFMultXYZ(&matrix, &source, &result);
+    return result.z;
 }

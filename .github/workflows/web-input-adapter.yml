@@ -9,14 +9,21 @@ on:
       - "include/padmgr.h"
       - "include/libu64/pad.h"
       - "src/libu64/pad.c"
+      - "src/code/sys_math_atan.c"
+      - "src/code/sys_math3d.c"
+      - "src/code/z_skin_matrix.c"
       - "web/port/**"
       - "web/input-test/**"
       - ".github/workflows/web-input-adapter.yml"
   pull_request:
     paths:
+      - "include/ultra64/libc.h"
       - "include/padmgr.h"
       - "include/libu64/pad.h"
       - "src/libu64/pad.c"
+      - "src/code/sys_math_atan.c"
+      - "src/code/sys_math3d.c"
+      - "src/code/z_skin_matrix.c"
       - "web/port/**"
       - "web/input-test/**"
       - ".github/workflows/web-input-adapter.yml"
@@ -27,7 +34,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Compilar y probar adaptador de mando WASM
+    name: Compilar y probar subsistemas originales en WASM
     runs-on: ubuntu-latest
     steps:
       - name: Obtener codigo fuente
@@ -39,9 +46,9 @@ jobs:
           version: 3.1.64
           actions-cache-folder: emsdk-cache
 
-      - name: Compilar el adaptador junto al PadUtils original
+      - name: Compilar adaptador y codigo C original
         run: |
-          emcc src/libu64/pad.c src/code/sys_math_atan.c src/code/sys_math3d.c web/port/padmgr_web.c web/input-test/pad_smoke.c \
+          emcc src/libu64/pad.c src/code/sys_math_atan.c src/code/sys_math3d.c src/code/z_skin_matrix.c web/port/padmgr_web.c web/input-test/pad_smoke.c \
             -Iinclude -I. \
             -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
@@ -50,7 +57,7 @@ jobs:
             -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -Wl,--gc-sections \
             -o web/input-test/pad-smoke.js
 
-      - name: Probar comportamiento de botones y stick
+      - name: Probar comportamiento del mando y matematicas originales
         working-directory: web/input-test
         run: node smoke_test.cjs
 
