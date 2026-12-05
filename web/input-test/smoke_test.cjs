@@ -160,7 +160,11 @@ const createModule = require("./pad-smoke.js");
     assert.ok(viOutput.includes("VI_EVENT_LOG:ACBD"), "VI retrace and OS event wake blocked threads");
     assert.ok(viOutput.includes("PASS: browser VI retrace and OS event messages"), "browser VI/event bridge smoke passes");
 
-    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, OSThread, VI retrace and OS events");
+    const spOutput = execFileSync(process.execPath, ["sp-smoke.js"], { encoding: "utf8" });
+    assert.ok(spOutput.includes("SP_RSP_LOG:SDsd"), "SP and DP completion events wake their queues");
+    assert.ok(spOutput.includes("PASS: original scheduler SP/DP events"), "original OSTask GBI execution smoke passes");
+
+    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, OSThread, VI events and SP/DP RSP task dispatch");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
