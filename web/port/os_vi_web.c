@@ -30,6 +30,8 @@ static u64 sTimeOffset;
 static void* sCurrentFrameBuffer;
 static void* sNextFrameBuffer;
 static s32 sWebOSInitialized;
+
+extern void WebOS_TimerPump(void);
 static u32 sViBlack;
 static u32 sViFeatures;
 
@@ -128,6 +130,7 @@ void WebOS_OnFrame(void) {
         *__osViCurr = *__osViNext;
         __osViNext->framep = sNextFrameBuffer;
     }
+    WebOS_TimerPump();
     WebThread_Pump();
 }
 
