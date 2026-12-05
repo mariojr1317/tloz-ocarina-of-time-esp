@@ -1,0 +1,60 @@
+name: Web Game Bootstrap Source Probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/code/main.c"
+      - "src/code/irqmgr.c"
+      - "src/code/sched.c"
+      - "src/code/graph.c"
+      - "src/code/game.c"
+      - "src/code/z_debug.c"
+      - "src/code/z_prenmi_buff.c"
+      - "src/boot/viconfig.c"
+      - "src/libu64/**"
+      - "src/libc64/**"
+      - "include/**"
+      - "web/port/**"
+      - "web/probe_game_bootstrap.sh"
+      - ".github/workflows/web-game-bootstrap-probe.yml"
+  pull_request:
+    paths:
+      - "src/code/main.c"
+      - "src/code/irqmgr.c"
+      - "src/code/sched.c"
+      - "src/code/graph.c"
+      - "src/code/game.c"
+      - "src/code/z_debug.c"
+      - "src/code/z_prenmi_buff.c"
+      - "src/boot/viconfig.c"
+      - "src/libu64/**"
+      - "src/libc64/**"
+      - "include/**"
+      - "web/port/**"
+      - "web/probe_game_bootstrap.sh"
+      - ".github/workflows/web-game-bootstrap-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile original game startup and browser memory/audio adapters
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+      - name: Compile startup path
+        run: bash web/probe_game_bootstrap.sh
+      - name: Upload wasm32 objects
+        uses: actions/upload-artifact@v4
+        with:
+          name: oot-game-bootstrap-wasm32-objects
+          path: build/web-game-bootstrap-probe/*.o
+          if-no-files-found: error
