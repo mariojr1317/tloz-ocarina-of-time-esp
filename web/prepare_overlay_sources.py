@@ -151,7 +151,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
         appended_assets: list[dict[str, object]] = []
         for include_match in include_matches:
             overlay = include_match.group("overlay")
-            include_path = include_match.group("path") + ".inc.c"
+            include_path = include_match.group("path")
             include_file = include_match.group("file") + ".inc.c"
             resource_name = include_file.removesuffix(".inc.c").split(".", 1)[0]
             xml_path = root / "assets" / "xml" / "overlays" / f"{overlay}.xml"
