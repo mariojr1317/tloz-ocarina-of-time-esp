@@ -1,0 +1,10 @@
+#ifndef WEB_PORT_WEB_COMPAT_H
+#define WEB_PORT_WEB_COMPAT_H
+
+#include "string.h"
+
+#ifndef bzero
+#define bzero(destination, length) memset((destination), 0, (length))
+#endif
+
+#endif

@@ -11,6 +11,7 @@ FLAGS=(
   -DNON_MATCHING -DAVOID_UB -DF3DEX_GBI_2
   -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0
   -I"${ROOT}/include" -I"${ROOT}/include/libc" -I"${ROOT}"
+  -include "${ROOT}/web/port/web_compat.h"
   -Wno-unknown-pragmas
 )
 SOURCES=(
