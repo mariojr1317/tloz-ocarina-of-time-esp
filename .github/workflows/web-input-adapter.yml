@@ -50,20 +50,20 @@ jobs:
 
       - name: Compilar adaptador, RSP parcial y codigo C original
         run: |
-          emcc src/libu64/pad.c src/code/sys_math_atan.c src/code/sys_math3d.c src/code/z_skin_matrix.c src/libultra/gu/mtxutil.c src/boot/yaz0.c web/port/dma_mgr_web.c web/port/padmgr_web.c web/port/os_thread_web.c web/port/os_mesg_web.c web/port/os_vi_web.c web/port/os_sp_web.c web/input-test/mesg_smoke.c web/port/rsp_gbi_web.c web/port/rom_web.c web/input-test/pad_smoke.c web/input-test/rsp_smoke.c web/input-test/rom_smoke.c             -Iinclude -I.             -D_LANGUAGE_C -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0             -std=gnu11 -O2 -fno-strict-aliasing -ffunction-sections -fdata-sections             --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createPadModule             -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sEXPORTED_FUNCTIONS=_malloc,_free -Wl,--gc-sections             -o web/input-test/pad-smoke.js
+          emcc src/libu64/pad.c src/code/sys_math_atan.c src/code/sys_math3d.c src/code/z_skin_matrix.c src/libultra/gu/mtxutil.c src/boot/yaz0.c web/port/dma_mgr_web.c web/port/padmgr_web.c web/port/os_thread_web.c web/port/os_mesg_web.c web/port/os_vi_web.c web/port/os_timer_web.c web/port/os_sp_web.c web/input-test/mesg_smoke.c web/port/rsp_gbi_web.c web/port/rom_web.c web/input-test/pad_smoke.c web/input-test/rsp_smoke.c web/input-test/rom_smoke.c             -Iinclude -I.             -D_LANGUAGE_C -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0             -std=gnu11 -O2 -fno-strict-aliasing -ffunction-sections -fdata-sections             --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createPadModule             -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sEXPORTED_FUNCTIONS=_malloc,_free -Wl,--gc-sections             -o web/input-test/pad-smoke.js
 
       - name: Compilar pruebas independientes de fibers y OSThread
         working-directory: web/input-test
         run: |
           emcc fiber_smoke.c -O2 -sASYNCIFY=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 -o fiber-smoke.js
           emcc ../port/os_thread_web.c ../port/os_mesg_web.c thread_smoke.c             -I../../include -I../..             -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0             -std=gnu11 -O2 -sASYNCIFY=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1             -o thread-smoke.js
-          emcc ../port/os_thread_web.c ../port/os_mesg_web.c ../port/os_vi_web.c vi_smoke.c \
+          emcc ../port/os_thread_web.c ../port/os_mesg_web.c ../port/os_vi_web.c ../port/os_timer_web.c vi_smoke.c \
             -I../../include -I../.. \
             -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
             -std=gnu11 -O2 -sASYNCIFY=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
             -o vi-smoke.js
-          emcc ../port/os_thread_web.c ../port/os_mesg_web.c ../port/os_vi_web.c ../port/rsp_gbi_web.c ../port/os_sp_web.c sp_smoke.c \
+          emcc ../port/os_thread_web.c ../port/os_mesg_web.c ../port/os_vi_web.c ../port/os_timer_web.c ../port/rsp_gbi_web.c ../port/os_sp_web.c sp_smoke.c \
             -I../../include -I../.. \
             -D_LANGUAGE_C -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
