@@ -68,22 +68,6 @@ TYPE_SIZES = {
     "BgCamInfo": 8,
     "WaterBox": 0x10,
 }
-COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
-
-TYPE_SIZES = {
-    "Gfx": 8,
-    "Vtx": 16,
-    "Mtx": 64,
-    "u8": 1,
-    "s8": 1,
-    "u16": 2,
-    "s16": 2,
-    "u32": 4,
-    "s32": 4,
-    "u64": 8,
-    "s64": 8,
-}
-
 def load_segment_info(csv_path: Path) -> dict[str, tuple[int, int]]:
     result: dict[str, tuple[int, int]] = {}
     with csv_path.open(newline="", encoding="utf-8") as stream:
@@ -262,10 +246,9 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                         )
                     count = MAX_BG_CAM_INFOS
                     declaration_text = source_text[declaration.start():declaration.end()]
-                    mutable_declaration = re.sub(r"\\bconst\\s+", "", declaration_text)
-                    fixed_declaration, replacements = re.subn(
-                        r"\\[\\s*\\]", f"[{MAX_BG_CAM_INFOS}]", mutable_declaration, count=1
-                    )
+                    mutable_declaration = declaration_text.replace("const ", "", 1)
+                    fixed_declaration = mutable_declaration.replace("[]", f"[{MAX_BG_CAM_INFOS}]", 1)
+                    if fixed_declaration == mutable_declaration:
                     if replacements != 1:
                         raise RuntimeError(
                             f"Cannot give {resource_name} the 8-bit-index capacity in {source_rel}"
