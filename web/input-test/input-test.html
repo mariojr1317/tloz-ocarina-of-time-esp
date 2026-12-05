@@ -209,6 +209,7 @@ function renderRspSmoke() {
 }
 function update() {
   if (!ModuleRef) return requestAnimationFrame(update);
+  ModuleRef._WebOS_Frame();
   const keyboard = keyboardState();
   const pad = readGamepad();
   const input = {
