@@ -13,12 +13,11 @@ typedef struct WebRspState {
 } WebRspState;
 
 static u32 WebRsp_DecodeVertexIndex(u32 encodedIndex) {
-#if defined(F3DEX_GBI_2)
-    /* F3DEX2 encodes vertex-cache indices multiplied by 10. */
-    return encodedIndex / 10U;
-#else
+    /*
+     * The repository's F3DEX_GBI_2 header also enables F3DEX_GBI, whose
+     * __gsSP1Triangle_w1f macro stores each vertex-cache index multiplied by 2.
+     */
     return encodedIndex / 2U;
-#endif
 }
 
 static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
