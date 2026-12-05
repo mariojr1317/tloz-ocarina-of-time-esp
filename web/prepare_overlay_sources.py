@@ -200,28 +200,21 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             "/* Generated ROM-backed initializer for this original overlay source. */",
             "#include <stddef.h>",
             "#include <string.h>",
-            "extern void* WebDmaMgr_LoadOverlay(size_t index, size_t* outSize);",
-            "extern void WebDmaMgr_FreeOverlay(void* data);",
             "extern void WebOverlay_Swap16(void* data, size_t size);",
             "extern void WebOverlay_Swap32(void* data, size_t size);",
             "extern void WebOverlay_SwapVtx(void* data, size_t size);",
-            f"s32 {function}(void) {{",
-            "    static s32 loaded;",
-            "    size_t overlaySize = 0;",
-            "    u8* overlayData;",
-            "    if (loaded) return 0;",
-            f"    overlayData = (u8*)WebDmaMgr_LoadOverlay({index}, &overlaySize);",
+            f"s32 {function}(const u8* overlayData, size_t overlaySize) {{",
             "    if (overlayData == NULL) return -1;",
         ]
         required_end = max(int(item["offset"]) + int(item["size"]) for item in appended_assets)
-        loader_lines.append(
-            f"    if (overlaySize < 0x{required_end:X}U) {{ WebDmaMgr_FreeOverlay(overlayData); return -2; }}"
-        )
+        loader_lines.append(f"    if (overlaySize < 0x{required_end:X}U) return -2;")
         for item in appended_assets:
             symbol = str(item["symbol"])
             offset = int(item["offset"])
+            size = int(item["size"])
+            loader_lines.append(f"    if (sizeof({symbol}) != 0x{size:X}U) return -3;")
             loader_lines.append(
-                f"    memcpy({symbol}, overlayData + 0x{offset:X}U, sizeof({symbol}));"
+                f"    memcpy({symbol}, overlayData + 0x{offset:X}U, 0x{size:X}U);"
             )
             kind = str(item["kind"])
             if kind == "swap16":
@@ -231,8 +224,6 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             elif kind == "vtx":
                 loader_lines.append(f"    WebOverlay_SwapVtx({symbol}, sizeof({symbol}));")
         loader_lines += [
-            "    WebDmaMgr_FreeOverlay(overlayData);",
-            "    loaded = 1;",
             "    return 0;",
             "}",
             "",
@@ -248,24 +239,84 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
     aggregator.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         "#include <stddef.h>",
+        "#include <string.h>",
         "#include \"ultra64.h\"",
         "",
+        "extern void* WebDmaMgr_LoadOverlay(size_t index, size_t* outSize);",
+        "extern void WebDmaMgr_FreeOverlay(void* data);",
+        "",
+        "static u16 WebOverlay_SwapValue16(u16 value) { return (u16)((value << 8) | (value >> 8)); }",
+        "void WebOverlay_Swap16(void* data, size_t size) {",
+        "    u16* words = (u16*)data;",
+        "    size_t i;",
+        "    for (i = 0; i < size / sizeof(u16); i++) words[i] = WebOverlay_SwapValue16(words[i]);",
+        "}",
+        "void WebOverlay_Swap32(void* data, size_t size) {",
+        "    u32* words = (u32*)data;",
+        "    size_t i;",
+        "    for (i = 0; i < size / sizeof(u32); i++) {",
+        "        u32 value = words[i];",
+        "        words[i] = (value << 24) | ((value << 8) & 0x00FF0000U) |",
+        "                   ((value >> 8) & 0x0000FF00U) | (value >> 24);",
+        "    }",
+        "}",
+        "void WebOverlay_SwapVtx(void* data, size_t size) {",
+        "    u8* bytes = (u8*)data;",
+        "    size_t vertex;",
+        "    for (vertex = 0; vertex + 16U <= size; vertex += 16U) {",
+        "        size_t field;",
+        "        for (field = 0; field < 12U; field += 2U) {",
+        "            u8 temp = bytes[vertex + field];",
+        "            bytes[vertex + field] = bytes[vertex + field + 1U];",
+        "            bytes[vertex + field + 1U] = temp;",
+        "        }",
+        "    }",
+        "}",
+        "",
     ]
-    lines.extend(f"extern s32 {function}(void);" for function, _, _ in loaders)
+    grouped: dict[int, list[tuple[str, list[dict[str, object]]]]] = {}
+    for function, index, assets in loaders:
+        grouped.setdefault(index, []).append((function, assets))
+    for entries in grouped.values():
+        for function, _ in entries:
+            lines.append(f"extern s32 {function}(const u8* overlayData, size_t overlaySize);")
     lines += [
         "",
         "s32 WebAssets_LoadAllOverlayStatics(void) {",
+        "    static s32 loaded;",
         "    s32 failures = 0;",
+        "    if (loaded) return 0;",
     ]
-    lines.extend(
-        f"    if ({function}() != 0) failures++;" for function, _, _ in loaders
-    )
+    for index, entries in sorted(grouped.items()):
+        max_end = max(
+            int(item["offset"]) + int(item["size"])
+            for _, assets in entries
+            for item in assets
+        )
+        lines += [
+            "    {",
+            "        size_t overlaySize = 0;",
+            f"        u8* overlayData = (u8*)WebDmaMgr_LoadOverlay({index}, &overlaySize);",
+            "        s32 overlayFailed = 0;",
+            "        if (overlayData == NULL || overlaySize < 0x%XU) {" % max_end,
+            "            overlayFailed = 1;",
+            "        } else {",
+        ]
+        for function, _ in entries:
+            lines.append(f"            if ({function}(overlayData, overlaySize) != 0) overlayFailed = 1;")
+        lines += [
+            "        }",
+            "        if (overlayData != NULL) WebDmaMgr_FreeOverlay(overlayData);",
+            "        if (overlayFailed) failures++;",
+            "    }",
+        ]
     lines += [
+        "    if (failures == 0) loaded = 1;",
         "    return failures;",
         "}",
         "",
         "size_t WebAssets_GetOverlayLoaderCount(void) {",
-        f"    return {len(loaders)}U;",
+        f"    return {len(grouped)}U;",
         "}",
         "",
     ]
