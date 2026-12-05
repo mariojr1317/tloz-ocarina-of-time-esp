@@ -59,6 +59,10 @@ jobs:
             -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sEXPORTED_FUNCTIONS=_malloc,_free -Wl,--gc-sections \
             -o web/input-test/pad-smoke.js
 
+      - name: Compilar prueba independiente de fibers
+        working-directory: web/input-test
+        run: emcc fiber_smoke.c -O2 -sASYNCIFY=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 -o fiber-smoke.js
+
       - name: Probar adaptador, listas F3DEX2 y matrices 16.16
         working-directory: web/input-test
         run: node smoke_test.cjs
