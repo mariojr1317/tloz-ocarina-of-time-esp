@@ -57,8 +57,6 @@ SOURCES=(
   src/code/z_memory_utils.c
   src/code/sys_math.c
   src/code/sys_math_atan.c
-  src/code/sys_ucode.c
-  src/code/z_scene_table.c
   src/code/object_table.c
   src/libc64/aprintf.c
   src/libu64/rcp_utils.c
@@ -97,6 +95,7 @@ SOURCES=(
   web/port/audio_mgr_web.c
   web/port/ss_sram_web.c
   web/port/os_timer_web.c
+  web/port/sys_ucode_web.c
   web/port/fault_web.c
   web/port/dma_mgr_web.c
   web/port/rom_web.c
