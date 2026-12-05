@@ -65,7 +65,7 @@ jobs:
             -o vi-smoke.js
           emcc ../port/os_thread_web.c ../port/os_mesg_web.c ../port/os_vi_web.c ../port/rsp_gbi_web.c ../port/os_sp_web.c sp_smoke.c \
             -I../../include -I../.. \
-            -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
+            -D_LANGUAGE_C -DF3DEX_GBI_2 -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
             -std=gnu11 -O2 -sASYNCIFY=1 -sENVIRONMENT=node -sEXIT_RUNTIME=1 \
             -o sp-smoke.js
