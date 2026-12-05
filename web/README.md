@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Todavia no existe una version jugable del juego completo.** El port se construye a partir del codigo decompilado de este repositorio; no usa Shipwright, Ship of Harkinian ni otro port como motor, fuente o dependencia.
+**Todavia no existe una version jugable del juego completo.** El port se construye directamente a partir del codigo decompilado de este repositorio y de adaptadores propios para navegador.
 
 La base tecnica implementada hasta ahora:
 - Entrada de teclado y Gamepad API conectada a los tipos originales `PadMgr`/`Input`; usa `PadUtils_UpdateRelXY` del proyecto.
