@@ -22,13 +22,12 @@ SOURCES=(
   src/code/z_prenmi_buff.c
   src/code/title_setup.c
   src/code/z_game_dlftbls.c
-  src/overlays/gamestates/ovl_title/z_title.c
-  src/overlays/gamestates/ovl_opening/z_opening.c
-  src/overlays/gamestates/ovl_select/z_select.c
-  src/overlays/gamestates/ovl_file_choose/z_file_choose.c
-  src/overlays/gamestates/ovl_file_choose/z_file_copy_erase.c
-  src/overlays/gamestates/ovl_file_choose/z_file_nameset.c
-  src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
+  src/code/z_actor_dlftbls.c
+  src/code/z_effect_soft_sprite_dlftbls.c
+  src/code/z_play.c
+  src/code/z_scene.c
+  src/code/z_room.c
+  src/code/z_actor.c
   src/boot/viconfig.c
   src/boot/yaz0.c
   src/libultra/io/vimodentsclan1.c
@@ -59,5 +58,5 @@ for source in "${SOURCES[@]}"; do
   echo "WASM bootstrap source: ${source}"
   emcc "${FLAGS[@]}" "${ROOT}/${source}" -o "$object"
 done
-echo "Original Main and first browser platform adapters compile to wasm32 objects:"
+echo "Original startup, game/actor source units, and browser adapters compile to wasm32 objects (not a linked game):"
 ls -lh "$OUT"
