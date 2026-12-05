@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const createModule = require("./pad-smoke.js");
 
 (async () => {
@@ -166,16 +167,11 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebQueue_Receive(0), 0, "receive remaining message");
     assert.equal(Module._WebQueue_LastReceived(), 0x22, "remaining FIFO message");
 
-    // Native-style cooperative fibers use independent C stacks. Their
-    // execution order proves that each suspended call stack resumes correctly.
-    assert.equal(Module._WebFiber_Run(), 4, "two fibers each yield and resume once");
-    assert.equal(
-        [0,1,2,3].map(i => String.fromCharCode(Module._WebFiber_LogByte(i))).join(""),
-        "ABCD",
-        "fiber switch/resume order"
-    );
+    // A standalone Emscripten executable verifies real C-stack switching.
+    const fiberOutput = execFileSync(process.execPath, ["fiber-smoke.js"], { encoding: "utf8" });
+    assert.ok(fiberOutput.includes("FIBER_LOG:ABCD"), "two independent fibers yield and resume in order");
 
-    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, nonblocking queues and Emscripten fibers");
+    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, nonblocking queues; standalone fibers: ABCD");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
