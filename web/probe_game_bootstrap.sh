@@ -20,6 +20,15 @@ SOURCES=(
   src/code/game.c
   src/code/z_debug.c
   src/code/z_prenmi_buff.c
+  src/code/title_setup.c
+  src/code/z_game_dlftbls.c
+  src/overlays/gamestates/ovl_title/z_title.c
+  src/overlays/gamestates/ovl_opening/z_opening.c
+  src/overlays/gamestates/ovl_select/z_select.c
+  src/overlays/gamestates/ovl_file_choose/z_file_choose.c
+  src/overlays/gamestates/ovl_file_choose/z_file_copy_erase.c
+  src/overlays/gamestates/ovl_file_choose/z_file_nameset.c
+  src/overlays/gamestates/ovl_file_choose/z_file_nameset_data.c
   src/boot/viconfig.c
   src/boot/yaz0.c
   src/libultra/io/vimodentsclan1.c
