@@ -21,9 +21,9 @@ SOURCES=(
   src/code/z_debug.c
   src/code/z_prenmi_buff.c
   src/code/title_setup.c
-  src/code/z_game_dlftbls.c
-  src/code/z_actor_dlftbls.c
-  src/code/z_effect_soft_sprite_dlftbls.c
+  web/port/z_game_dlftbls_web.c
+  web/port/z_actor_dlftbls_web.c
+  src/code/z_DLF.c
   src/code/z_play.c
   src/code/z_scene.c
   src/code/z_room.c
