@@ -1,31 +1,108 @@
 #include <stdio.h>
-#include <stdint.h>
+#include <string.h>
+
 #include "ultra64.h"
 #include "web/port/os_thread_web.h"
-static OSThread reader, writer;
-static OSMesg queueBuffer[1];
-static OSMesgQueue queue;
-static char order[8];
-static int orderCount;
-static void logChar(char value) { if (orderCount < (int)sizeof(order)) order[orderCount++] = value; }
-static void Reader(void* arg) {
-    OSMesg message = NULL; (void)arg; logChar('A');
-    if (osRecvMesg(&queue, &message, OS_MESG_BLOCK) != 0 || (uintptr_t)message != 0x5A ||
-        osGetThreadId(NULL) != 1 || osGetThreadPri(NULL) != 20) logChar('X');
-    else logChar('C');
-    osStopThread(NULL);
+
+static OSThread sReceiverThread;
+static OSThread sSenderThread;
+static OSThread sBlockedSenderThread;
+static OSThread sDrainingReceiverThread;
+static OSMesgQueue sQueue;
+static OSMesg sQueueBuffer[1];
+static char sLog[16];
+static s32 sLogCount;
+
+static void Log(char value) {
+    if (sLogCount < (s32)sizeof(sLog) - 1) {
+        sLog[sLogCount++] = value;
+        sLog[sLogCount] = '\0';
+    }
 }
-static void Writer(void* arg) {
-    (void)arg; logChar('B');
-    if (osSendMesg(&queue, (OSMesg)(uintptr_t)0x5A, OS_MESG_BLOCK) != 0) logChar('Y');
-    else logChar('D');
-    osStopThread(NULL);
+
+static void Receiver(void* argument) {
+    OSMesg message = NULL;
+    (void)argument;
+
+    Log('A');
+    if (osRecvMesg(&sQueue, &message, OS_MESG_BLOCK) != 0 || (uintptr_t)message != 0x55) {
+        Log('!');
+        return;
+    }
+    Log('C');
 }
+
+static void Sender(void* argument) {
+    (void)argument;
+
+    Log('B');
+    if (osSendMesg(&sQueue, (OSMesg)(uintptr_t)0x55, OS_MESG_BLOCK) != 0) {
+        Log('!');
+        return;
+    }
+    Log('D');
+}
+
+static void BlockedSender(void* argument) {
+    (void)argument;
+
+    Log('E');
+    if (osSendMesg(&sQueue, (OSMesg)(uintptr_t)0x22, OS_MESG_BLOCK) != 0) {
+        Log('!');
+        return;
+    }
+    Log('G');
+}
+
+static void DrainingReceiver(void* argument) {
+    OSMesg message = NULL;
+    (void)argument;
+
+    Log('F');
+    if (osRecvMesg(&sQueue, &message, OS_MESG_BLOCK) != 0 || (uintptr_t)message != 0x11) {
+        Log('!');
+        return;
+    }
+    if (osRecvMesg(&sQueue, &message, OS_MESG_BLOCK) != 0 || (uintptr_t)message != 0x22) {
+        Log('!');
+        return;
+    }
+    Log('H');
+}
+
 int main(void) {
-    WebOsThreads_Init(); osCreateMesgQueue(&queue, queueBuffer, 1);
-    osCreateThread(&reader, 1, Reader, NULL, NULL, 20);
-    osCreateThread(&writer, 2, Writer, NULL, NULL, 10);
-    osStartThread(&reader); osStartThread(&writer);
-    order[orderCount] = '\0'; printf("THREAD_LOG:%s\n", order);
-    return orderCount == 4 && order[0]=='A' && order[1]=='B' && order[2]=='C' && order[3]=='D' ? 0 : 1;
+    WebThread_Init();
+
+    osCreateMesgQueue(&sQueue, sQueueBuffer, 1);
+    osCreateThread(&sReceiverThread, 1, Receiver, NULL, NULL, 20);
+    osCreateThread(&sSenderThread, 2, Sender, NULL, NULL, 10);
+    osStartThread(&sReceiverThread);
+    osStartThread(&sSenderThread);
+    WebThread_Pump();
+
+    if (strcmp(sLog, "ABCD") != 0) {
+        printf("THREAD_RECEIVE:%s\n", sLog);
+        return 1;
+    }
+    printf("THREAD_RECEIVE:%s\n", sLog);
+
+    sLogCount = 0;
+    sLog[0] = '\0';
+    osCreateMesgQueue(&sQueue, sQueueBuffer, 1);
+    if (osSendMesg(&sQueue, (OSMesg)(uintptr_t)0x11, OS_MESG_NOBLOCK) != 0) {
+        return 2;
+    }
+    osCreateThread(&sBlockedSenderThread, 3, BlockedSender, NULL, NULL, 20);
+    osCreateThread(&sDrainingReceiverThread, 4, DrainingReceiver, NULL, NULL, 10);
+    osStartThread(&sBlockedSenderThread);
+    osStartThread(&sDrainingReceiverThread);
+    WebThread_Pump();
+
+    if (strcmp(sLog, "EFGH") != 0) {
+        printf("THREAD_SEND:%s\n", sLog);
+        return 3;
+    }
+    printf("THREAD_SEND:%s\n", sLog);
+    puts("PASS: Web OSThread fibers block, wake and resume through original libultra message queues");
+    return 0;
 }

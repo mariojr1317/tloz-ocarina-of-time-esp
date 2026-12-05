@@ -1,24 +1,28 @@
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
-#include <emscripten/fiber.h>
+
 #include "ultra64.h"
 #include "web/port/os_thread_web.h"
 
-#define WEB_OS_MAX_THREADS 48
-#define WEB_OS_C_STACK_SIZE (96U * 1024U)
-#define WEB_OS_ASYNCIFY_STACK_SIZE (64U * 1024U)
+#include <emscripten/fiber.h>
 
-typedef struct WebOsThreadControl {
+#define WEB_THREAD_MAX_COUNT 32
+#define WEB_THREAD_STACK_SIZE 0x10000
+#define WEB_THREAD_ASYNCIFY_STACK_SIZE 0x10000
+#define WEB_THREAD_PUMP_BUDGET 256
+
+typedef struct WebThreadContext {
     OSThread* thread;
     void (*entry)(void*);
     void* argument;
     emscripten_fiber_t fiber;
-    uint8_t* cStack;
-    uint8_t* asyncifyStack;
-    s32 inUse;
-} WebOsThreadControl;
+    _Alignas(16) u8 cStack[WEB_THREAD_STACK_SIZE];
+    u8 asyncifyStack[WEB_THREAD_ASYNCIFY_STACK_SIZE];
+    u8 allocated;
+    u8 fiberInitialized;
+    u8 finished;
+} WebThreadContext;
 
 __OSThreadTail __osThreadTail = { NULL, OS_PRIORITY_THREADTAIL };
 OSThread* __osRunQueue = (OSThread*)&__osThreadTail;
@@ -26,231 +30,363 @@ OSThread* __osActiveQueue = (OSThread*)&__osThreadTail;
 OSThread* __osRunningThread = NULL;
 OSThread* __osFaultedThread = NULL;
 
-static WebOsThreadControl sControls[WEB_OS_MAX_THREADS];
-static emscripten_fiber_t sHostFiber, sSchedulerFiber;
-static _Alignas(16) uint8_t sHostAsyncify[WEB_OS_ASYNCIFY_STACK_SIZE];
-static _Alignas(16) uint8_t sSchedulerCStack[WEB_OS_C_STACK_SIZE];
-static _Alignas(16) uint8_t sSchedulerAsyncify[WEB_OS_ASYNCIFY_STACK_SIZE];
-static OSThread sHostThread, sGameMainThread;
-static s32 sInitialized, sSchedulerRunning;
+static WebThreadContext sWebThreads[WEB_THREAD_MAX_COUNT];
+static emscripten_fiber_t sSchedulerFiber;
+static _Alignas(16) u8 sSchedulerAsyncifyStack[WEB_THREAD_ASYNCIFY_STACK_SIZE];
+static s32 sWebThreadInitialized;
+static s32 sPumpActive;
 
-static WebOsThreadControl* FindControl(OSThread* thread) {
+static WebThreadContext* WebThread_Find(OSThread* thread) {
     s32 i;
-    for (i = 0; i < WEB_OS_MAX_THREADS; i++)
-        if (sControls[i].inUse && sControls[i].thread == thread) return &sControls[i];
-    return NULL;
-}
-static WebOsThreadControl* AllocateControl(OSThread* thread) {
-    s32 i;
-    for (i = 0; i < WEB_OS_MAX_THREADS; i++) {
-        WebOsThreadControl* c = &sControls[i];
-        if (!c->inUse) {
-            memset(c, 0, sizeof(*c));
-            c->thread = thread;
-            c->cStack = (uint8_t*)malloc(WEB_OS_C_STACK_SIZE);
-            c->asyncifyStack = (uint8_t*)malloc(WEB_OS_ASYNCIFY_STACK_SIZE);
-            if (!c->cStack || !c->asyncifyStack) {
-                free(c->cStack); free(c->asyncifyStack); memset(c, 0, sizeof(*c)); return NULL;
-            }
-            c->inUse = 1;
-            return c;
+
+    if (thread == NULL) {
+        return NULL;
+    }
+
+    for (i = 0; i < WEB_THREAD_MAX_COUNT; i++) {
+        if (sWebThreads[i].allocated && sWebThreads[i].thread == thread) {
+            return &sWebThreads[i];
         }
     }
+
     return NULL;
 }
-static void ReleaseControl(OSThread* thread) {
-    WebOsThreadControl* c = FindControl(thread);
-    if (c) {
-        free(c->cStack); free(c->asyncifyStack); memset(c, 0, sizeof(*c));
-    }
-}
-static OSThread* Peek(OSThread** queue) {
-    OSThread* t = queue ? *queue : NULL;
-    return (t && t != (OSThread*)&__osThreadTail) ? t : NULL;
-}
-void __osDequeueThread(OSThread** queue, OSThread* thread) {
-    OSThread** p;
-    if (!queue || !thread) return;
-    p = queue;
-    while (*p && *p != (OSThread*)&__osThreadTail) {
-        if (*p == thread) {
-            *p = thread->next; thread->next = NULL; thread->queue = NULL; return;
+
+static WebThreadContext* WebThread_Allocate(OSThread* thread) {
+    s32 i;
+
+    for (i = 0; i < WEB_THREAD_MAX_COUNT; i++) {
+        if (!sWebThreads[i].allocated) {
+            WebThreadContext* context = &sWebThreads[i];
+
+            memset(context, 0, sizeof(*context));
+            context->allocated = true;
+            context->thread = thread;
+            return context;
         }
-        p = &(*p)->next;
     }
+
+    return NULL;
 }
+
 void __osEnqueueThread(OSThread** queue, OSThread* thread) {
-    OSThread** p;
-    OSThread* t;
-    if (!queue || !thread) return;
-    if (thread->queue) __osDequeueThread(thread->queue, thread);
-    p = queue; t = *p;
-    while (t && t != (OSThread*)&__osThreadTail && t->priority >= thread->priority) {
-        p = &t->next; t = *p;
+    OSThread* predecessor = (OSThread*)queue;
+    OSThread* successor = predecessor->next;
+
+    while (successor != NULL && successor->priority >= thread->priority) {
+        predecessor = successor;
+        successor = predecessor->next;
     }
-    thread->next = t; thread->queue = queue; *p = thread;
+
+    thread->next = successor;
+    predecessor->next = thread;
+    thread->queue = queue;
 }
+
 OSThread* __osPopThread(OSThread** queue) {
-    OSThread* t;
-    if (!queue) return NULL;
-    t = *queue;
-    if (!t || t == (OSThread*)&__osThreadTail) return NULL;
-    *queue = t->next; t->next = NULL; t->queue = NULL; return t;
+    OSThread* thread = *queue;
+
+    if (thread == NULL || thread == (OSThread*)&__osThreadTail) {
+        return NULL;
+    }
+
+    *queue = thread->next;
+    thread->next = NULL;
+    thread->queue = NULL;
+    return thread;
 }
-static void YieldToScheduler(void) {
-    WebOsThreadControl* c = FindControl(__osRunningThread);
-    if (c) emscripten_fiber_swap(&c->fiber, &sSchedulerFiber);
-}
-static void Scheduler(void* arg) {
-    (void)arg;
-    for (;;) {
-        OSThread* t = __osPopThread(&__osRunQueue);
-        WebOsThreadControl* c;
-        if (!t) {
-            __osRunningThread = &sHostThread; sHostThread.state = OS_STATE_RUNNING;
-            emscripten_fiber_swap(&sSchedulerFiber, &sHostFiber);
-            continue;
-        }
-        c = FindControl(t);
-        if (!c) { t->state = OS_STATE_STOPPED; continue; }
-        t->state = OS_STATE_RUNNING; __osRunningThread = t;
-        emscripten_fiber_swap(&sSchedulerFiber, &c->fiber);
-        if (t->state == OS_STATE_STOPPED) ReleaseControl(t);
+
+void __osDequeueThread(OSThread** queue, OSThread* thread) {
+    OSThread* predecessor = (OSThread*)queue;
+    OSThread* successor = predecessor->next;
+
+    while (successor != NULL && successor != thread) {
+        predecessor = successor;
+        successor = predecessor->next;
+    }
+
+    if (successor == thread) {
+        predecessor->next = thread->next;
+        thread->next = NULL;
+        thread->queue = NULL;
     }
 }
-static void ThreadEntry(void* arg) {
-    WebOsThreadControl* c = (WebOsThreadControl*)arg;
-    __osRunningThread = c->thread; c->thread->state = OS_STATE_RUNNING;
-    c->entry(c->argument);
-    c->thread->state = OS_STATE_STOPPED; YieldToScheduler(); abort();
+
+static void WebThread_InitializeFiber(WebThreadContext* context);
+
+static void WebThread_Entry(void* argument) {
+    WebThreadContext* context = (WebThreadContext*)argument;
+
+    for (;;) {
+        context->entry(context->argument);
+        context->finished = true;
+        context->thread->state = OS_STATE_STOPPED;
+        WebThread_YieldCurrent();
+    }
 }
-void WebOsThreads_Init(void) {
-    if (sInitialized) return;
-    memset(sControls, 0, sizeof(sControls));
-    memset(&sHostThread, 0, sizeof(sHostThread));
-    memset(&sGameMainThread, 0, sizeof(sGameMainThread));
+
+void WebThread_Init(void) {
+    if (sWebThreadInitialized) {
+        return;
+    }
+
+    memset(sWebThreads, 0, sizeof(sWebThreads));
     __osThreadTail.next = NULL;
+    __osThreadTail.priority = OS_PRIORITY_THREADTAIL;
     __osRunQueue = (OSThread*)&__osThreadTail;
     __osActiveQueue = (OSThread*)&__osThreadTail;
-    __osRunningThread = &sHostThread; __osFaultedThread = NULL;
-    sHostThread.id = 0; sHostThread.priority = OS_PRIORITY_IDLE; sHostThread.state = OS_STATE_RUNNING;
-    emscripten_fiber_init_from_current_context(&sHostFiber, sHostAsyncify, sizeof(sHostAsyncify));
-    emscripten_fiber_init(&sSchedulerFiber, Scheduler, NULL,
-        sSchedulerCStack, sizeof(sSchedulerCStack), sSchedulerAsyncify, sizeof(sSchedulerAsyncify));
-    sInitialized = 1;
+    __osRunningThread = NULL;
+    __osFaultedThread = NULL;
+    sPumpActive = false;
+    sWebThreadInitialized = true;
 }
-void WebOsThreads_RunReady(void) {
-    if (!sInitialized) WebOsThreads_Init();
-    if (!sSchedulerRunning && Peek(&__osRunQueue)) {
-        sSchedulerRunning = 1;
-        emscripten_fiber_swap(&sHostFiber, &sSchedulerFiber);
-        sSchedulerRunning = 0; __osRunningThread = &sHostThread; sHostThread.state = OS_STATE_RUNNING;
-    }
-}
-void WebOsThreads_RunMain(void (*entry)(void*), void* arg, OSId id, OSPri pri) {
-    if (!entry) return;
-    WebOsThreads_Init(); osCreateThread(&sGameMainThread, id, entry, arg, NULL, pri); osStartThread(&sGameMainThread);
-}
-void osCreateThread(OSThread* thread, OSId id, void (*entry)(void*), void* arg, void* stack, OSPri pri) {
-    WebOsThreadControl* c;
-    if (!thread || !entry) return;
-    WebOsThreads_Init(); c = AllocateControl(thread); memset(thread, 0, sizeof(*thread));
-    thread->id = id; thread->priority = pri; thread->state = OS_STATE_STOPPED;
-    thread->context.a0 = (u64)(uintptr_t)arg; thread->context.sp = (u64)(uintptr_t)stack;
-    thread->tlnext = __osActiveQueue; __osActiveQueue = thread;
-    if (!c) return;
-    c->entry = entry; c->argument = arg;
-    emscripten_fiber_init(&c->fiber, ThreadEntry, c, c->cStack, WEB_OS_C_STACK_SIZE,
-        c->asyncifyStack, WEB_OS_ASYNCIFY_STACK_SIZE);
-}
-void osStartThread(OSThread* thread) {
-    if (!thread) return;
-    WebOsThreads_Init();
-    if (thread->state == OS_STATE_STOPPED || thread->state == OS_STATE_WAITING) {
-        if (thread->queue) __osDequeueThread(thread->queue, thread);
-        thread->state = OS_STATE_RUNNABLE; __osEnqueueThread(&__osRunQueue, thread);
-    }
-    WebOsThread_MaybePreempt();
-}
-void osStopThread(OSThread* thread) {
-    OSThread* t = thread ? thread : __osRunningThread;
-    if (!t) return;
-    if (t == __osRunningThread && t != &sHostThread) {
-        t->state = OS_STATE_STOPPED; YieldToScheduler(); abort();
-    }
-    if (t->queue) __osDequeueThread(t->queue, t);
-    t->state = OS_STATE_STOPPED;
-}
-void osYieldThread(void) {
-    OSThread* t = __osRunningThread;
-    if (!t || t == &sHostThread) { WebOsThreads_RunReady(); return; }
-    t->state = OS_STATE_RUNNABLE; __osEnqueueThread(&__osRunQueue, t); YieldToScheduler();
-}
-void osSetThreadPri(OSThread* thread, OSPri pri) {
-    OSThread* t = thread ? thread : __osRunningThread;
-    OSThread** oldQueue;
-    OSThread* current;
-    if (!t || t->priority == pri) return;
-    oldQueue = t->queue;
-    if (oldQueue) __osDequeueThread(oldQueue, t);
-    t->priority = pri;
-    if (t->state == OS_STATE_RUNNABLE) __osEnqueueThread(&__osRunQueue, t);
-    else if (oldQueue && t->state == OS_STATE_WAITING) __osEnqueueThread(oldQueue, t);
-    current = __osRunningThread;
-    if (current == &sHostThread) WebOsThreads_RunReady();
-    else if (current && Peek(&__osRunQueue) && Peek(&__osRunQueue)->priority > current->priority) {
-        current->state = OS_STATE_RUNNABLE; __osEnqueueThread(&__osRunQueue, current); YieldToScheduler();
-    }
-}
-OSPri osGetThreadPri(OSThread* thread) {
-    OSThread* t = thread ? thread : __osRunningThread;
-    return t ? t->priority : OS_PRIORITY_IDLE;
-}
-OSId osGetThreadId(OSThread* thread) {
-    OSThread* t = thread ? thread : __osRunningThread;
-    return t ? t->id : 0;
-}
-void osDestroyThread(OSThread* thread) {
-    OSThread** p;
-    OSThread* t = thread ? thread : __osRunningThread;
-    if (!t) return;
-    if (t == __osRunningThread && t != &sHostThread) { osStopThread(NULL); return; }
-    if (t->queue) __osDequeueThread(t->queue, t);
-    t->state = OS_STATE_STOPPED;
-    p = &__osActiveQueue;
-    while (*p && *p != (OSThread*)&__osThreadTail) {
-        if (*p == t) { *p = t->tlnext; break; }
-        p = &(*p)->tlnext;
-    }
-    t->tlnext = NULL; ReleaseControl(t);
-}
-void __osDispatchThread(void) { WebOsThreads_RunReady(); }
-void __osEnqueueAndYield(OSThread** queue) {
-    OSThread* t = __osRunningThread;
-    if (t && t != &sHostThread) {
-        t->state = queue ? OS_STATE_WAITING : OS_STATE_STOPPED;
-        if (queue) __osEnqueueThread(queue, t);
-        YieldToScheduler();
-    } else WebOsThreads_RunReady();
-}
-void __osCleanupThread(void) { osStopThread(NULL); }
-OSThread* __osGetActiveQueue(void) { return __osActiveQueue; }
 
-s32 WebOsThread_BlockCurrent(OSThread** waitQueue) {
-    OSThread* t = __osRunningThread;
-    if (!sInitialized || !t || t == &sHostThread || !waitQueue) return -1;
-    t->state = OS_STATE_WAITING; __osEnqueueThread(waitQueue, t); YieldToScheduler(); return 0;
+static void WebThread_InitializeFiber(WebThreadContext* context) {
+    context->finished = false;
+    emscripten_fiber_init(&context->fiber, WebThread_Entry, context, context->cStack,
+                          sizeof(context->cStack), context->asyncifyStack,
+                          sizeof(context->asyncifyStack));
+    context->fiberInitialized = true;
 }
-void WebOsThread_WakeOne(OSThread** waitQueue) {
-    OSThread* t = __osPopThread(waitQueue);
-    if (t) { t->state = OS_STATE_RUNNABLE; __osEnqueueThread(&__osRunQueue, t); }
-}
-void WebOsThread_MaybePreempt(void) {
-    OSThread* current = __osRunningThread;
-    OSThread* next = Peek(&__osRunQueue);
-    if (!next) return;
-    if (current == &sHostThread) { WebOsThreads_RunReady(); return; }
-    if (current && current->priority < next->priority) {
-        current->state = OS_STATE_RUNNABLE; __osEnqueueThread(&__osRunQueue, current); YieldToScheduler();
+
+void WebThread_YieldCurrent(void) {
+    WebThreadContext* context = WebThread_Find(__osRunningThread);
+
+    if (context == NULL || !sPumpActive) {
+        return;
     }
+
+    __osRunningThread = NULL;
+    emscripten_fiber_swap(&context->fiber, &sSchedulerFiber);
+}
+
+static void WebThread_PreemptIfNeeded(void) {
+    if (__osRunningThread != NULL && __osRunQueue->priority > __osRunningThread->priority) {
+        OSThread* running = __osRunningThread;
+
+        running->state = OS_STATE_RUNNABLE;
+        __osEnqueueThread(&__osRunQueue, running);
+        WebThread_YieldCurrent();
+    }
+}
+
+void WebThread_Pump(void) {
+    s32 budget = WEB_THREAD_PUMP_BUDGET;
+
+    WebThread_Init();
+
+    if (sPumpActive) {
+        return;
+    }
+
+    sPumpActive = true;
+    emscripten_fiber_init_from_current_context(&sSchedulerFiber, sSchedulerAsyncifyStack,
+                                                sizeof(sSchedulerAsyncifyStack));
+
+    while (__osRunQueue->next != NULL && budget-- > 0) {
+        OSThread* thread = __osPopThread(&__osRunQueue);
+        WebThreadContext* context;
+
+        if (thread == NULL) {
+            break;
+        }
+
+        if (thread->state != OS_STATE_RUNNABLE) {
+            continue;
+        }
+
+        context = WebThread_Find(thread);
+        if (context == NULL || !context->fiberInitialized) {
+            thread->state = OS_STATE_STOPPED;
+            continue;
+        }
+
+        thread->state = OS_STATE_RUNNING;
+        __osRunningThread = thread;
+        emscripten_fiber_swap(&sSchedulerFiber, &context->fiber);
+        __osRunningThread = NULL;
+    }
+
+    sPumpActive = false;
+}
+
+void osCreateThread(OSThread* thread, OSId id, void (*entry)(void*), void* argument, void* stack,
+                    OSPri priority) {
+    WebThreadContext* context;
+
+    (void)stack;
+    WebThread_Init();
+
+    context = WebThread_Find(thread);
+    if (context == NULL) {
+        context = WebThread_Allocate(thread);
+    }
+    if (context == NULL) {
+        thread->state = OS_STATE_STOPPED;
+        return;
+    }
+
+    context->entry = entry;
+    context->argument = argument;
+
+    thread->id = id;
+    thread->priority = priority;
+    thread->next = NULL;
+    thread->queue = NULL;
+    thread->context.pc = (u32)(uintptr_t)entry;
+    thread->context.a0 = (u64)(uintptr_t)argument;
+    thread->context.sp = (u64)(uintptr_t)(context->cStack + sizeof(context->cStack));
+    thread->context.ra = 0;
+    thread->fp = 0;
+    thread->state = OS_STATE_STOPPED;
+    thread->flags = 0;
+
+    WebThread_InitializeFiber(context);
+
+    thread->tlnext = __osActiveQueue;
+    __osActiveQueue = thread;
+}
+
+void osStartThread(OSThread* thread) {
+    WebThread_Init();
+
+    if (thread == NULL) {
+        return;
+    }
+
+    if (thread->state == OS_STATE_WAITING && thread->queue != NULL) {
+        __osDequeueThread(thread->queue, thread);
+    }
+
+    if (thread->state == OS_STATE_STOPPED) {
+        WebThreadContext* context = WebThread_Find(thread);
+
+        if (context != NULL && context->finished) {
+            WebThread_InitializeFiber(context);
+        }
+    }
+
+    if (thread->state == OS_STATE_STOPPED || thread->state == OS_STATE_WAITING) {
+        thread->state = OS_STATE_RUNNABLE;
+        thread->queue = NULL;
+        thread->next = NULL;
+        __osEnqueueThread(&__osRunQueue, thread);
+    }
+
+    WebThread_PreemptIfNeeded();
+}
+
+void osYieldThread(void) {
+    OSThread* thread = __osRunningThread;
+
+    if (thread == NULL) {
+        return;
+    }
+
+    thread->state = OS_STATE_RUNNABLE;
+    __osEnqueueThread(&__osRunQueue, thread);
+    WebThread_YieldCurrent();
+}
+
+void osStopThread(OSThread* thread) {
+    OSThread* target = (thread == NULL) ? __osRunningThread : thread;
+
+    if (target == NULL) {
+        return;
+    }
+
+    if (target == __osRunningThread) {
+        target->state = OS_STATE_STOPPED;
+        WebThread_YieldCurrent();
+        return;
+    }
+
+    if (target->queue != NULL) {
+        __osDequeueThread(target->queue, target);
+    }
+    target->state = OS_STATE_STOPPED;
+}
+
+void osDestroyThread(OSThread* thread) {
+    OSThread** active;
+    WebThreadContext* context;
+
+    if (thread == NULL) {
+        return;
+    }
+
+    if (thread == __osRunningThread) {
+        osStopThread(NULL);
+    } else if (thread->queue != NULL) {
+        __osDequeueThread(thread->queue, thread);
+    }
+
+    active = &__osActiveQueue;
+    while (*active != NULL && *active != (OSThread*)&__osThreadTail) {
+        if (*active == thread) {
+            *active = thread->tlnext;
+            break;
+        }
+        active = &(*active)->tlnext;
+    }
+
+    context = WebThread_Find(thread);
+    if (context != NULL) {
+        memset(context, 0, sizeof(*context));
+    }
+
+    thread->state = OS_STATE_STOPPED;
+}
+
+OSId osGetThreadId(OSThread* thread) {
+    if (thread == NULL) {
+        thread = __osRunningThread;
+    }
+    return (thread != NULL) ? thread->id : 0;
+}
+
+OSPri osGetThreadPri(OSThread* thread) {
+    if (thread == NULL) {
+        thread = __osRunningThread;
+    }
+    return (thread != NULL) ? thread->priority : OS_PRIORITY_IDLE;
+}
+
+void osSetThreadPri(OSThread* thread, OSPri priority) {
+    if (thread == NULL) {
+        thread = __osRunningThread;
+    }
+    if (thread == NULL || thread->priority == priority) {
+        return;
+    }
+
+    if (thread->queue != NULL) {
+        OSThread** queue = thread->queue;
+
+        __osDequeueThread(queue, thread);
+        thread->priority = priority;
+        __osEnqueueThread(queue, thread);
+    } else {
+        thread->priority = priority;
+    }
+
+    WebThread_PreemptIfNeeded();
+}
+
+void __osEnqueueAndYield(OSThread** queue) {
+    if (__osRunningThread == NULL) {
+        return;
+    }
+    if (queue != NULL) {
+        __osEnqueueThread(queue, __osRunningThread);
+    }
+    WebThread_YieldCurrent();
+}
+
+void __osDispatchThread(void) {
+    WebThread_Pump();
+}
+
+void __osCleanupThread(void) {
+    osStopThread(NULL);
 }

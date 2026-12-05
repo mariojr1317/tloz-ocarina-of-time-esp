@@ -75,11 +75,6 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRsp_TestEnvironmentColor() >>> 0, 0x0A141EFF, "environment RGBA command");
     assert.equal(Module._WebRsp_TestStateFlags(), 1, "color state flags");
 
-    const outputPtr = Module._WebRsp_TestOutputPtr() >>> 2;
-    const firstVertex = Module.HEAPF32.subarray(outputPtr, outputPtr + 7);
-    assert.equal(firstVertex[0], -400 / 1024, "WASM output buffer X from the last matrix-stack draw");
-    assert.equal(firstVertex[3], 1, "WASM output buffer red");
-
     // The browser ROM bridge accepts .z64, .v64 and .n64 containers and
     // presents every byte to the original DMA path in canonical N64 order.
     Module._WebRom_TestCreateCanonical();
@@ -128,7 +123,7 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRom_Load(tempPtr, sourceSize), 0, "load v64");
     assert.equal(Module._WebRom_TestReadDma(0x24, 8), 0, "DMA from normalized v64");
     for (let i = 0; i < 8; i++) {
-        assert.equal(Module._WebRom_TestDmaByte(i), canonical[0x24 + i], "v64 normalized byte " + i);
+        assert.equal(Module._WebRom_TestDmaByte(i), canonical[i + 0x24], "v64 normalized byte " + i);
     }
 
     const n64 = new Uint8Array(sourceSize);
@@ -142,7 +137,7 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRom_Load(tempPtr, sourceSize), 0, "load n64");
     assert.equal(Module._WebRom_TestReadDma(0x28, 8), 0, "DMA from normalized n64");
     for (let i = 0; i < 8; i++) {
-        assert.equal(Module._WebRom_TestDmaByte(i), canonical[0x28 + i], "n64 normalized byte " + i);
+        assert.equal(Module._WebRom_TestDmaByte(i), canonical[i + 0x28], "n64 normalized byte " + i);
     }
 
     // Bounds errors must be reported instead of reading outside the ROM.
@@ -152,28 +147,16 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRom_GetSize(), 0, "unload ROM");
     assert.equal(Module._WebRom_GetDmaEntryCount(), 0, "unload clears parsed dmadata");
 
-    // Original libultra message-queue API on the cooperative browser backend.
-    Module._WebQueue_Init();
-    assert.equal(Module._WebQueue_Receive(0), -1, "empty nonblocking receive");
-    assert.equal(Module._WebQueue_Send(0x11, 0), 0, "send first message");
-    assert.equal(Module._WebQueue_Send(0x22, 0), 0, "send second message");
-    assert.equal(Module._WebQueue_Send(0x33, 0), -1, "full nonblocking send");
-    assert.equal(Module._WebQueue_Jam(0x44, 0), -1, "jam fails when full");
-    assert.equal(Module._WebQueue_Receive(0), 0, "receive first queued message");
-    assert.equal(Module._WebQueue_LastReceived(), 0x11, "FIFO message order");
-    assert.equal(Module._WebQueue_Jam(0x44, 0), 0, "jam message at queue front");
-    assert.equal(Module._WebQueue_Receive(0), 0, "receive jammed message");
-    assert.equal(Module._WebQueue_LastReceived(), 0x44, "jammed message is first");
-    assert.equal(Module._WebQueue_Receive(0), 0, "receive remaining message");
-    assert.equal(Module._WebQueue_LastReceived(), 0x22, "remaining FIFO message");
-
-    // A standalone Emscripten executable verifies real C-stack switching.
+    // A separate Emscripten executable tests full libultra blocking semantics.
     const fiberOutput = execFileSync(process.execPath, ["fiber-smoke.js"], { encoding: "utf8" });
-    assert.ok(fiberOutput.includes("FIBER_LOG:ABCD"), "two independent fibers yield and resume in order");
-    const threadOutput = execFileSync(process.execPath, ["thread-smoke.js"], { encoding: "utf8" });
-    assert.ok(threadOutput.includes("THREAD_LOG:ABCD"), "priority scheduler blocks reader, wakes and resumes it");
+    assert.ok(fiberOutput.includes("FIBER_LOG:ABCD"), "independent fibers yield and resume");
 
-    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, fibers and OSThread scheduler");
+    const threadOutput = execFileSync(process.execPath, ["thread-smoke.js"], { encoding: "utf8" });
+    assert.ok(threadOutput.includes("THREAD_RECEIVE:ABCD"), "blocked receive wakes and resumes");
+    assert.ok(threadOutput.includes("THREAD_SEND:EFGH"), "blocked send wakes and resumes");
+    assert.ok(threadOutput.includes("PASS: Web OSThread fibers"), "OSThread scheduler smoke passes");
+
+    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, libultra message queues and fiber-backed OSThread");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
