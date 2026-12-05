@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const path = require("node:path");
 
 const values = new Map();
 global.localStorage = {
@@ -10,7 +11,7 @@ global.localStorage = {
   },
 };
 
-const createSramSmokeModule = require(process.argv[2]);
+const createSramSmokeModule = require(path.resolve(process.argv[2]));
 
 createSramSmokeModule()
   .then(() => {
