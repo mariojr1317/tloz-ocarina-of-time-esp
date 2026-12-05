@@ -51,6 +51,12 @@ canvas { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; backgro
 <p id="gamepad">Gamepad: esperando conexión</p>
 </section>
 <section>
+<h2>ROM local (prueba de DMA)</h2>
+<input id="rom-file" type="file" accept=".z64,.v64,.n64,application/octet-stream">
+<p id="rom-status">No se ha cargado ningún archivo. La ROM se procesa localmente y no se sube a GitHub.</p>
+<small>Esta prueba valida la lectura por desplazamientos físicos, no inicia el juego todavía.</small>
+</section>
+<section>
 <h2>Salida F3DEX2 → WebGL2</h2>
 <canvas id="rsp-preview" width="480" height="360" aria-label="Triángulo de prueba renderizado en WebGL2 desde una lista F3DEX2"></canvas>
 <p id="rsp-state" class="status">Esperando módulo WASM…</p>
@@ -69,6 +75,8 @@ const stateNode = document.getElementById("state");
 const gamepadNode = document.getElementById("gamepad");
 const rspNode = document.getElementById("rsp-state");
 const rspCanvas = document.getElementById("rsp-preview");
+const romFileInput = document.getElementById("rom-file");
+const romStatus = document.getElementById("rom-status");
 let ModuleRef = null;
 let gl = null;
 let rspProgram = null;
@@ -231,6 +239,32 @@ function update() {
   gamepadNode.textContent = pad ? "Gamepad: " + pad.id : "Gamepad: no conectado";
   requestAnimationFrame(update);
 }
+romFileInput.addEventListener("change", async () => {
+  const file = romFileInput.files && romFileInput.files[0];
+  if (!file || !ModuleRef) return;
+
+  try {
+    romStatus.textContent = "Leyendo archivo local…";
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const pointer = ModuleRef._malloc(bytes.length);
+    if (!pointer) throw new Error("No hay memoria suficiente para leer el archivo.");
+
+    ModuleRef.HEAPU8.set(bytes, pointer);
+    const result = ModuleRef._WebRom_Load(pointer, bytes.length);
+    ModuleRef._free(pointer);
+
+    if (result !== 0) {
+      throw new Error("Formato no reconocido. Selecciona una ROM .z64, .v64 o .n64 válida.");
+    }
+
+    const size = ModuleRef._WebRom_GetSize();
+    const sizeMb = (size / (1024 * 1024)).toFixed(2);
+    romStatus.textContent = file.name + " · " + sizeMb + " MiB · ROM normalizada y lista para lecturas DMA locales.";
+  } catch (error) {
+    romStatus.textContent = "No se pudo cargar: " + error.message;
+  }
+});
+
 createPadModule().then((module) => {
   ModuleRef = module;
   ModuleRef._PadSmoke_Init();

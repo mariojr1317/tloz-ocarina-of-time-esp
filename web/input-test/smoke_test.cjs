@@ -68,7 +68,54 @@ const createModule = require("./pad-smoke.js");
     assert.equal(firstVertex[0], -800 / 1024, "WASM output buffer X");
     assert.equal(firstVertex[3], 1, "WASM output buffer red");
 
-    console.log("PASS: browser PadMgr, original math/matrices, F3DEX2 lists and 16.16 matrix transforms");
+    // The browser ROM bridge accepts .z64, .v64 and .n64 containers and
+    // presents every byte to the original DMA path in canonical N64 order.
+    Module._WebRom_TestCreateCanonical();
+    const sourcePtr = Module._WebRom_TestSourcePtr();
+    const sourceSize = Module._WebRom_TestSourceSize();
+    const canonical = Module.HEAPU8.slice(sourcePtr, sourcePtr + sourceSize);
+
+    assert.equal(Module._WebRom_Load(sourcePtr, sourceSize), 0, "load canonical z64");
+    assert.equal(Module._WebRom_GetSize(), sourceSize, "canonical ROM size");
+    assert.equal(Module._WebRom_TestReadDma(0x20, 16), 0, "DMA from canonical z64");
+    for (let i = 0; i < 16; i++) {
+        assert.equal(Module._WebRom_TestDmaByte(i), canonical[0x20 + i], "z64 DMA byte " + i);
+    }
+
+    const tempPtr = Module._malloc(sourceSize);
+    const v64 = new Uint8Array(sourceSize);
+    for (let i = 0; i < sourceSize; i += 2) {
+        v64[i] = canonical[i + 1];
+        v64[i + 1] = canonical[i];
+    }
+    Module.HEAPU8.set(v64, tempPtr);
+    assert.equal(Module._WebRom_Load(tempPtr, sourceSize), 0, "load v64");
+    assert.equal(Module._WebRom_TestReadDma(0x24, 8), 0, "DMA from normalized v64");
+    for (let i = 0; i < 8; i++) {
+        assert.equal(Module._WebRom_TestDmaByte(i), canonical[0x24 + i], "v64 normalized byte " + i);
+    }
+
+    const n64 = new Uint8Array(sourceSize);
+    for (let i = 0; i < sourceSize; i += 4) {
+        n64[i] = canonical[i + 3];
+        n64[i + 1] = canonical[i + 2];
+        n64[i + 2] = canonical[i + 1];
+        n64[i + 3] = canonical[i];
+    }
+    Module.HEAPU8.set(n64, tempPtr);
+    assert.equal(Module._WebRom_Load(tempPtr, sourceSize), 0, "load n64");
+    assert.equal(Module._WebRom_TestReadDma(0x28, 8), 0, "DMA from normalized n64");
+    for (let i = 0; i < 8; i++) {
+        assert.equal(Module._WebRom_TestDmaByte(i), canonical[0x28 + i], "n64 normalized byte " + i);
+    }
+
+    // Bounds errors must be reported instead of reading outside the ROM.
+    assert.equal(Module._WebRom_TestReadDma(sourceSize - 4, 8), -1, "reject out-of-bounds DMA");
+    Module._free(tempPtr);
+    Module._WebRom_Unload();
+    assert.equal(Module._WebRom_GetSize(), 0, "unload ROM");
+
+    console.log("PASS: PadMgr, original math/matrices, F3DEX2, 16.16 stack, and local ROM DMA bridge");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
