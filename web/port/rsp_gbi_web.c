@@ -12,10 +12,19 @@ typedef struct WebRspState {
     s32 commandBudget;
 } WebRspState;
 
+static u32 WebRsp_DecodeVertexIndex(u32 encodedIndex) {
+#if defined(F3DEX_GBI_2)
+    /* F3DEX2 encodes vertex-cache indices multiplied by 10. */
+    return encodedIndex / 10U;
+#else
+    return encodedIndex / 2U;
+#endif
+}
+
 static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
-    u32 index0 = ((packedIndices >> 16) & 0xFF) >> 1;
-    u32 index1 = ((packedIndices >> 8) & 0xFF) >> 1;
-    u32 index2 = (packedIndices & 0xFF) >> 1;
+    u32 index0 = WebRsp_DecodeVertexIndex((packedIndices >> 16) & 0xFF);
+    u32 index1 = WebRsp_DecodeVertexIndex((packedIndices >> 8) & 0xFF);
+    u32 index2 = WebRsp_DecodeVertexIndex(packedIndices & 0xFF);
     u32 indices[3] = { index0, index1, index2 };
     s32 i;
 
