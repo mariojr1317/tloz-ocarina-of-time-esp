@@ -158,12 +158,13 @@ for source in "${SOURCES[@]}"; do
   mkdir -p "$(dirname "$object")"
   echo "WASM bootstrap source: ${source}"
   compile_source="${ROOT}/${source}"
+  compile_flags=("${FLAGS[@]}")
   generated_source="${OUT}/generated_sources/${source}"
   if [[ -f "$generated_source" ]]; then
     compile_source="$generated_source"
-    FLAGS+=(-I"$(dirname "${ROOT}/${source}")")
+    compile_flags+=(-I"$(dirname "${ROOT}/${source}")")
   fi
-  emcc "${FLAGS[@]}" "$compile_source" -o "$object"
+  emcc "${compile_flags[@]}" "$compile_source" -o "$object"
 done
 
 # Each original overlay keeps its original C logic and static-array symbols;
