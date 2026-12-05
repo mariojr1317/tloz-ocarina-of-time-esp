@@ -3,6 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/build/web-game-bootstrap-probe"
 mkdir -p "$OUT"
+make -C "${ROOT}/tools/assets/n64texconv"
 python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --only objects/gameplay_dangeon_keep textures/nintendo_rogo_static --output "${OUT}/headers"
 FLAGS=(
   -std=gnu11 -O0 -g0 -c
