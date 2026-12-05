@@ -71,7 +71,7 @@ void Yaz0_DecompressImpl(u8* src, u8* dst) {
     const u8* headerBytes = (const u8*)header;
     /* ROM structures are big-endian; WASM memory is little-endian. */
     decodedSize = ((u32)headerBytes[4] << 24) | ((u32)headerBytes[5] << 16) |
-                  ((u32)headerBytes[6] << 8) | (u32)headerBytes[7];
+                  ((u32)headerBytes[6] << 8) | ((u32)headerBytes[7]);
 #else
     decodedSize = header->decSize;
 #endif

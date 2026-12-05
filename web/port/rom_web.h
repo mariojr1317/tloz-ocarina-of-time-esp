@@ -25,7 +25,6 @@ size_t WebRom_GetSize(void);
 
 /* Raw physical-ROM reads. */
 int WebRom_Read(uintptr_t romOffset, void* destination, size_t size);
-int DmaMgr_DmaRomToRam(uintptr_t romOffset, void* destination, size_t size);
 
 /* Locate and expose the 16-byte dmadata records in the loaded ROM. */
 int WebRom_FindDmaTable(void);

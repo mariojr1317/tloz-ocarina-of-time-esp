@@ -199,10 +199,6 @@ WEB_ROM_EXPORT int WebRom_Read(uintptr_t romOffset, void* destination, size_t si
     return 0;
 }
 
-WEB_ROM_EXPORT int DmaMgr_DmaRomToRam(uintptr_t romOffset, void* destination, size_t size) {
-    return WebRom_Read(romOffset, destination, size);
-}
-
 WEB_ROM_EXPORT int WebRom_FindDmaTable(void) {
     size_t candidate;
     size_t scanEnd;
