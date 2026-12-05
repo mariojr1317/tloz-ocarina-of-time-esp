@@ -56,9 +56,21 @@ Las listas GBI no son llamadas WebGL. La capa web debe decodificar el microcodig
 - [ ] **Hito 4 — audio y entrada:** reproducir audio y controlar el juego desde navegador.
 - [ ] **Hito 5 — guardado y prueba:** guardar localmente, probar el arranque y documentar compatibilidad y fallos.
 
-## Estado verificado de la capa parcial
+## Progreso verificado del arranque web
 
-El workflow `Web Port Input and RSP Geometry` compila los subsistemas anteriores con Emscripten y ejecuta sus pruebas en Node. **Esto no significa que el juego haya arrancado**: todavia no existe un build del juego completo, ni una implementacion completa de RSP/RDP, ni la capa libultra de threads/eventos/VI/AI necesaria para la ejecucion normal. El archivo `web/input-test/input-test.html` es solo una pagina diagnostica.
+- El punto de entrada `WebGame_Start` prepara el modo VI NTSC de 60 Hz usado por el objetivo GC EU Master Quest, crea el hilo original `Main` y expone funciones para avanzar un fotograma y consultar el framebuffer.
+- `web/port/z_game_dlftbls_web.c` define la tabla de estados original para codigo enlazado estaticamente. Los estados ya no dependen de overlays MIPS en tiempo de ejecucion cuando sus fuentes C estan incluidas en WASM.
+- `web/port/z_actor_dlftbls_web.c` marca los perfiles de actores como codigo estatico y hace que el camino original de `Actor_Spawn` use el perfil directamente.
+- `web/port/z_effect_soft_sprite_dlftbls_web.c` aplica el mismo enfoque a los perfiles de efectos de sprite.
+- El workflow `Web Game Bootstrap Source Probe` ha compilado correctamente a objetos wasm32 el arranque original, `z_play.c`, `z_scene.c`, `z_room.c`, las tablas web de estados/actores/efectos, `z_DLF.c`, el sistema original de efectos y los adaptadores web.
+
+**Limite de esta verificacion:** el workflow compila objetos individuales; no realiza el enlace final ni ejecuta el juego. Tampoco compila aun todos los actores/estados/efectos. Por ejemplo, `src/code/z_actor.c` necesita `assets/objects/gameplay_dangeon_keep/gameplay_dangeon_keep.h`, que no esta presente en el repositorio. El extractor original genera este tipo de recursos a partir de los segmentos de la ROM; no debe sustituirse por encabezados vacios.
+
+La configuracion actual de compilacion apunta a `gc-eu-mq` (`OOT_VERSION=14`). El hecho de que el cargador acepte `.z64/.v64/.n64` solo cubre el orden de bytes; no valida que la revision de la ROM sea la que corresponde al codigo.
+
+## Estado de la capa parcial
+
+El workflow `Web Port Input and RSP Geometry` compila adaptadores y ejecuta pruebas en Node. El workflow `Web Game Bootstrap Source Probe` compila unidades originales a objetos wasm32. **Ninguno produce un juego ejecutable.** El archivo `web/input-test/input-test.html` sigue siendo solo una pagina diagnostica. Siguen pendientes el enlace WASM completo, la extraccion de recursos de la ROM objetivo, los modulos de actor/estado/efecto, RSP/RDP compatible con escenas reales, el host de navegador, audio y pruebas de juego real.
 
 ## Criterio para habilitar GitHub Pages
 
