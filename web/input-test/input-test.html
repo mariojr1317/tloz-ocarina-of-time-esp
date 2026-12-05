@@ -3,24 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Prueba de entrada del port web</title>
+<title>Diagnóstico WASM del port de Ocarina of Time</title>
 <style>
 :root { color-scheme: dark; font-family: system-ui, sans-serif; }
-body { max-width: 850px; margin: 2rem auto; padding: 0 1rem; background: #10131b; color: #edf0f7; }
-h1 { font-size: 1.5rem; }
+body { max-width: 980px; margin: 2rem auto; padding: 0 1rem; background: #10131b; color: #edf0f7; }
+h1 { font-size: 1.55rem; }
+h2 { margin-top: 0; font-size: 1.15rem; }
 .notice { padding: 1rem; border: 1px solid #8a7135; background: #302812; border-radius: .7rem; }
-main { display: grid; grid-template-columns: repeat(auto-fit,minmax(230px,1fr)); gap: 1rem; margin-top: 1rem; }
-section { padding: 1rem; border: 1px solid #394255; border-radius: .7rem; background: #1a2030; }
+main { display: grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap: 1rem; margin-top: 1rem; }
+section { padding: 1rem; border: 1px solid #394255; border-radius: .7rem; background: #1a2030; min-width: 0; }
 .pad { display: grid; grid-template-columns: repeat(4,1fr); gap: .45rem; }
 .key { padding: .65rem .25rem; text-align: center; border-radius: .45rem; background: #30394d; border: 1px solid #52607a; }
 .key.on { background: #246a56; border-color: #4cc99b; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 small { color: #aeb8ca; }
+canvas { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; background: #0c1220; border: 1px solid #38455f; border-radius: .55rem; }
+.status { color: #9fddc1; font-weight: 600; }
 </style>
 </head>
 <body>
-<h1>Adaptador de mandos para navegador</h1>
-<p class="notice"><strong>Prueba técnica, no es el juego.</strong> Esta página verifica la conversión de teclado/Gamepad a las estructuras reales Input/PadMgr de la decompilación.</p>
+<h1>Diagnóstico WASM del port</h1>
+<p class="notice"><strong>Esto todavía no es Ocarina of Time jugable.</strong> Es una prueba técnica que compila el adaptador de mando y un decodificador parcial de listas F3DEX2, usando estructuras y macros del código decompilado. La escena de triángulo es un test de comandos, no una escena del juego.</p>
 <main>
 <section>
 <h2>Botones N64</h2>
@@ -40,12 +43,18 @@ small { color: #aeb8ca; }
   <span class="key" data-bit="2">C← · J</span>
   <span class="key" data-bit="1">C→ · L</span>
 </div>
-<p><small>Teclado: WASD = stick, flechas = cruceta, X/C/Z, Enter, Q/E e I/K/J/L.</small></p>
+<p><small>Teclado: WASD = stick, flechas = cruceta, X/C/Z, Enter, Q/E e I/K/J/L. También se admite Gamepad API.</small></p>
 </section>
 <section>
 <h2>Estado del mando</h2>
 <pre id="state">Cargando módulo WASM…</pre>
 <p id="gamepad">Gamepad: esperando conexión</p>
+</section>
+<section>
+<h2>Salida del decodificador F3DEX2</h2>
+<canvas id="rsp-preview" width="480" height="360" aria-label="Triángulo de prueba decodificado desde una lista F3DEX2"></canvas>
+<p id="rsp-state" class="status">Esperando módulo WASM…</p>
+<small>El decodificador actual entiende llamadas a listas, carga de vértices y comandos TRI1/TRI2. Aún no transforma matrices, ilumina, carga texturas ni procesa el RDP.</small>
 </section>
 </main>
 <script src="./pad-smoke.js"></script>
@@ -58,8 +67,10 @@ const BUTTONS = {
 const held = new Set();
 const stateNode = document.getElementById("state");
 const gamepadNode = document.getElementById("gamepad");
+const rspNode = document.getElementById("rsp-state");
+const rspCanvas = document.getElementById("rsp-preview");
+const rspContext = rspCanvas.getContext("2d");
 let ModuleRef = null;
-let last = { buttons: 0, x: 0, y: 0 };
 
 window.addEventListener("keydown", (event) => {
   if (event.code in BUTTONS || ["KeyW","KeyA","KeyS","KeyD"].includes(event.code)) event.preventDefault();
@@ -107,6 +118,60 @@ function readGamepad() {
     id: pad.id
   };
 }
+function renderRspSmoke() {
+  const count = ModuleRef._WebRsp_TestRun();
+  const unsupported = ModuleRef._WebRsp_TestUnsupportedCount();
+  rspContext.clearRect(0, 0, rspCanvas.width, rspCanvas.height);
+  rspContext.fillStyle = "#101a2d";
+  rspContext.fillRect(0, 0, rspCanvas.width, rspCanvas.height);
+  rspContext.strokeStyle = "#33425c";
+  rspContext.lineWidth = 1;
+  rspContext.beginPath();
+  rspContext.moveTo(rspCanvas.width / 2, 0);
+  rspContext.lineTo(rspCanvas.width / 2, rspCanvas.height);
+  rspContext.moveTo(0, rspCanvas.height / 2);
+  rspContext.lineTo(rspCanvas.width, rspCanvas.height / 2);
+  rspContext.stroke();
+
+  if (count < 3) {
+    rspNode.textContent = "El decodificador devolvió un error: " + count;
+    return;
+  }
+
+  const points = [];
+  for (let i = 0; i < 3; i++) {
+    const x = ModuleRef["_WebRsp_TestVertexX"](i);
+    const y = ModuleRef["_WebRsp_TestVertexY"](i);
+    points.push({
+      x: (x + 1) * rspCanvas.width / 2,
+      y: (1 - y) * rspCanvas.height / 2
+    });
+  }
+
+  const red = Math.round(ModuleRef._WebRsp_TestVertexR(0) * 255);
+  const green = Math.round(ModuleRef._WebRsp_TestVertexG(1) * 255);
+  const blue = Math.round(ModuleRef._WebRsp_TestVertexB(2) * 255);
+  const gradient = rspContext.createLinearGradient(points[0].x, points[0].y, points[2].x, points[2].y);
+  gradient.addColorStop(0, "rgb(" + red + ",40,30)");
+  gradient.addColorStop(0.5, "rgb(30," + green + ",40)");
+  gradient.addColorStop(1, "rgb(30,40," + blue + ")");
+
+  rspContext.beginPath();
+  rspContext.moveTo(points[0].x, points[0].y);
+  rspContext.lineTo(points[1].x, points[1].y);
+  rspContext.lineTo(points[2].x, points[2].y);
+  rspContext.closePath();
+  rspContext.fillStyle = gradient;
+  rspContext.fill();
+  rspContext.strokeStyle = "#e7edf7";
+  rspContext.lineWidth = 2;
+  rspContext.stroke();
+
+  rspNode.textContent =
+    (count / 3) + " triángulo decodificado · " +
+    count + " vértices emitidos · " +
+    unsupported + " comandos no implementados";
+}
 function update() {
   if (!ModuleRef) return requestAnimationFrame(update);
   const keyboard = keyboardState();
@@ -116,8 +181,10 @@ function update() {
     x: Math.max(-80, Math.min(80, keyboard.x + (pad ? pad.x : 0))),
     y: Math.max(-80, Math.min(80, keyboard.y + (pad ? pad.y : 0)))
   };
+
   ModuleRef._WebPadMgr_SetController(0, input.buttons, input.x, input.y);
   ModuleRef._PadSmoke_Poll();
+
   const current = ModuleRef._PadSmoke_CurrentButtons();
   const pressed = ModuleRef._PadSmoke_PressedButtons();
   const released = ModuleRef._PadSmoke_ReleasedButtons();
@@ -142,9 +209,11 @@ function update() {
 createPadModule().then((module) => {
   ModuleRef = module;
   ModuleRef._PadSmoke_Init();
+  renderRspSmoke();
   requestAnimationFrame(update);
 }).catch((error) => {
   stateNode.textContent = "Error al iniciar WASM: " + error;
+  rspNode.textContent = "No se pudo cargar el módulo WASM.";
 });
 </script>
 </body>
