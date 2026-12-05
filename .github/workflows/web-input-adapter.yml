@@ -40,7 +40,7 @@ jobs:
 
       - name: Compilar el adaptador junto al PadUtils original
         run: |
-          emcc src/libu64/pad.c web/port/padmgr_web.c web/input-test/pad_smoke.c \
+          emcc src/libu64/pad.c src/code/sys_math_atan.c web/port/padmgr_web.c web/input-test/pad_smoke.c \
             -Iinclude -I. \
             -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \

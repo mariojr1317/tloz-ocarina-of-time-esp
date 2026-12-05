@@ -1,6 +1,7 @@
 #include "web/port/padmgr_web.h"
 
 #include "libu64/pad.h"
+#include "sys_math.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -46,4 +47,21 @@ PAD_SMOKE_EXPORT s32 PadSmoke_RelX(void) {
 
 PAD_SMOKE_EXPORT s32 PadSmoke_RelY(void) {
     return sSmokeInputs[0].rel.stick_y;
+}
+
+/* These are original angle routines from src/code/sys_math_atan.c. */
+PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Right(void) {
+    return Math_Atan2S(1.0f, 0.0f);
+}
+
+PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Up(void) {
+    return Math_Atan2S(0.0f, 1.0f);
+}
+
+PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Left(void) {
+    return Math_Atan2S(-1.0f, 0.0f);
+}
+
+PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Down(void) {
+    return Math_Atan2S(0.0f, -1.0f);
 }

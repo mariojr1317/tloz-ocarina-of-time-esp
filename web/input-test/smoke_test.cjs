@@ -6,8 +6,8 @@ const createModule = require("./pad-smoke.js");
 
     Module._PadSmoke_Init();
 
-    // A + D-pad up, plus a stick movement. The values pass through the real
-    // PadMgr adapter and the original PadUtils_UpdateRelXY implementation.
+    // Browser state passes through the browser PadMgr adapter and the original
+    // PadUtils_UpdateRelXY function from src/libu64/pad.c.
     Module._WebPadMgr_SetController(0, 0x8800, 50, -25);
     Module._PadSmoke_Poll();
 
@@ -37,7 +37,13 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._PadSmoke_StickX(), 80, "stick X clamped");
     assert.equal(Module._PadSmoke_StickY(), -80, "stick Y clamped");
 
-    console.log("PASS: browser PadMgr adapter + original PadUtils input processing");
+    // The original game-side angle lookup table also compiles and executes in WASM.
+    assert.equal(Module._PadSmoke_Atan2Right(), 0, "angle right");
+    assert.equal(Module._PadSmoke_Atan2Up(), 0x4000, "angle up");
+    assert.equal(Module._PadSmoke_Atan2Left(), -0x8000, "angle left");
+    assert.equal(Module._PadSmoke_Atan2Down(), -0x4000, "angle down");
+
+    console.log("PASS: browser PadMgr adapter + original PadUtils + original angle math");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
