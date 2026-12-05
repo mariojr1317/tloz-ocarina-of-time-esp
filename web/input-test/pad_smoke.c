@@ -2,6 +2,7 @@
 
 #include "libu64/pad.h"
 #include "sys_math.h"
+#include "sys_math3d.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -49,7 +50,7 @@ PAD_SMOKE_EXPORT s32 PadSmoke_RelY(void) {
     return sSmokeInputs[0].rel.stick_y;
 }
 
-/* These are original angle routines from src/code/sys_math_atan.c. */
+/* Original angle routines from src/code/sys_math_atan.c. */
 PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Right(void) {
     return Math_Atan2S(1.0f, 0.0f);
 }
@@ -64,4 +65,10 @@ PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Left(void) {
 
 PAD_SMOKE_EXPORT s32 PadSmoke_Atan2Down(void) {
     return Math_Atan2S(0.0f, -1.0f);
+}
+
+/* Original 3D vector math routine from src/code/sys_math3d.c. */
+PAD_SMOKE_EXPORT f32 PadSmoke_VectorMagnitudeSquared(void) {
+    Vec3f vector = { 3.0f, 4.0f, 12.0f };
+    return Math3D_Vec3fMagnitudeSq(&vector);
 }

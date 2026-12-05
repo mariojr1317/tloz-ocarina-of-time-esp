@@ -37,16 +37,17 @@ jobs:
         uses: mymindstorm/setup-emsdk@v14
         with:
           version: 3.1.64
+          actions-cache-folder: emsdk-cache
 
       - name: Compilar el adaptador junto al PadUtils original
         run: |
-          emcc src/libu64/pad.c src/code/sys_math_atan.c web/port/padmgr_web.c web/input-test/pad_smoke.c \
+          emcc src/libu64/pad.c src/code/sys_math_atan.c src/code/sys_math3d.c web/port/padmgr_web.c web/input-test/pad_smoke.c \
             -Iinclude -I. \
             -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
-            -std=gnu11 -O2 -fno-strict-aliasing \
+            -std=gnu11 -O2 -fno-strict-aliasing -ffunction-sections -fdata-sections \
             --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createPadModule \
-            -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 \
+            -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -Wl,--gc-sections \
             -o web/input-test/pad-smoke.js
 
       - name: Probar comportamiento de botones y stick
