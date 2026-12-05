@@ -56,7 +56,7 @@ jobs:
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
             -std=gnu11 -O2 -fno-strict-aliasing -ffunction-sections -fdata-sections \
             --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createPadModule \
-            -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -Wl,--gc-sections \
+            -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_FUNCTIONS=_malloc,_free -Wl,--gc-sections \
             -o web/input-test/pad-smoke.js
 
       - name: Probar adaptador, listas F3DEX2 y matrices 16.16
