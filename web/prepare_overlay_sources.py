@@ -39,6 +39,18 @@ COLLISION_CHILDREN = {
     "WaterBoxes": ("WaterBox", 0x28, "collision_water"),
 }
 COLLISION_TYPE_SIZES = {
+    "Vec3s": 6,
+    "CollisionPoly": 0x10,
+    "SurfaceType": 8,
+    "BgCamInfo": 8,
+    "WaterBox": 0x10,
+}
+COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
+
+# Both bg-camera indexes and water-box camera indexes occupy the low 8 bits.
+MAX_BG_CAM_INFOS = 0x100
+
+TYPE_SIZES = {
     "Gfx": 8,
     "Vtx": 16,
     "Mtx": 64,
@@ -50,12 +62,8 @@ COLLISION_TYPE_SIZES = {
     "s32": 4,
     "u64": 8,
     "s64": 8,
-    "Vec3s": 6,
-    "CollisionPoly": 0x10,
-    "SurfaceType": 8,
-    "BgCamInfo": 8,
-    "WaterBox": 0x10,
 }
+
 def load_segment_info(csv_path: Path) -> dict[str, tuple[int, int]]:
     result: dict[str, tuple[int, int]] = {}
     with csv_path.open(newline="", encoding="utf-8") as stream:
@@ -176,6 +184,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
         collision_nodes = [node for node in list(file_node) if node.tag == "Collision"]
 
         for include_match in include_matches:
+            dynamic = False
             overlay = include_match.group("overlay")
             include_path = include_match.group("path")
             include_file = include_match.group("file") + ".inc.c"
