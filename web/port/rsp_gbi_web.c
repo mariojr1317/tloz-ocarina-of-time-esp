@@ -28,6 +28,12 @@ typedef struct WebRspState {
     u8 hasFogColor;
     u8 hasCombine;
     u8 hasRdpFullSync;
+    u16* colorImage;
+    u32 colorImageWidth;
+    s32 scissorLeft;
+    s32 scissorTop;
+    s32 scissorRight;
+    s32 scissorBottom;
     WebRspVertex* output;
     s32 outputCapacity;
     s32 outputCount;
@@ -260,6 +266,102 @@ static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
     return 0;
 }
 
+/*
+ * First framebuffer backend slice: rasterize untextured, vertex-colored
+ * triangles into the original 16-bit RGBA framebuffer format. Texture,
+ * combiner, depth and clipping behavior still require their own RDP work.
+ */
+#define WEB_RSP_FRAMEBUFFER_WIDTH 320
+#define WEB_RSP_FRAMEBUFFER_HEIGHT 240
+
+static u8 WebRsp_ClampByte(f32 value) {
+    if (value < 0.0f) value = 0.0f;
+    if (value > 1.0f) value = 1.0f;
+    return (u8)(value * 255.0f + 0.5f);
+}
+
+static u16 WebRsp_PackRGBA5551(const WebRspVertex* vertex) {
+    u16 red = (u16)(vertex->r * 31.0f + 0.5f);
+    u16 green = (u16)(vertex->g * 31.0f + 0.5f);
+    u16 blue = (u16)(vertex->b * 31.0f + 0.5f);
+    u16 alpha = (vertex->a >= 0.5f) ? 1 : 0;
+
+    return (u16)((red << 11) | (green << 6) | (blue << 1) | alpha);
+}
+
+static void WebRsp_RasterizeTriangle(WebRspState* state, const WebRspVertex* a,
+                                     const WebRspVertex* b, const WebRspVertex* c) {
+    f32 x0, y0, x1, y1, x2, y2;
+    f32 area;
+    f32 minX, minY, maxX, maxY;
+    s32 left, top, right, bottom;
+    s32 x, y;
+
+    if (state->colorImage == NULL || state->colorImageWidth == 0 ||
+        state->colorImageWidth > 4096U) {
+        return;
+    }
+
+    x0 = (a->x * 0.5f + 0.5f) * (f32)state->colorImageWidth;
+    y0 = (0.5f - a->y * 0.5f) * (f32)WEB_RSP_FRAMEBUFFER_HEIGHT;
+    x1 = (b->x * 0.5f + 0.5f) * (f32)state->colorImageWidth;
+    y1 = (0.5f - b->y * 0.5f) * (f32)WEB_RSP_FRAMEBUFFER_HEIGHT;
+    x2 = (c->x * 0.5f + 0.5f) * (f32)state->colorImageWidth;
+    y2 = (0.5f - c->y * 0.5f) * (f32)WEB_RSP_FRAMEBUFFER_HEIGHT;
+
+    area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+    if (area > -0.0001f && area < 0.0001f) {
+        return;
+    }
+
+    minX = x0;
+    if (x1 < minX) minX = x1;
+    if (x2 < minX) minX = x2;
+    minY = y0;
+    if (y1 < minY) minY = y1;
+    if (y2 < minY) minY = y2;
+    maxX = x0;
+    if (x1 > maxX) maxX = x1;
+    if (x2 > maxX) maxX = x2;
+    maxY = y0;
+    if (y1 > maxY) maxY = y1;
+    if (y2 > maxY) maxY = y2;
+
+    left = (s32)minX;
+    top = (s32)minY;
+    right = (s32)maxX + 1;
+    bottom = (s32)maxY + 1;
+
+    if (left < state->scissorLeft) left = state->scissorLeft;
+    if (top < state->scissorTop) top = state->scissorTop;
+    if (right > state->scissorRight) right = state->scissorRight;
+    if (bottom > state->scissorBottom) bottom = state->scissorBottom;
+    if (left < 0) left = 0;
+    if (top < 0) top = 0;
+    if (right > (s32)state->colorImageWidth) right = (s32)state->colorImageWidth;
+    if (bottom > WEB_RSP_FRAMEBUFFER_HEIGHT) bottom = WEB_RSP_FRAMEBUFFER_HEIGHT;
+
+    for (y = top; y < bottom; y++) {
+        for (x = left; x < right; x++) {
+            f32 px = (f32)x + 0.5f;
+            f32 py = (f32)y + 0.5f;
+            f32 wa = ((x1 - px) * (y2 - py) - (y1 - py) * (x2 - px)) / area;
+            f32 wb = ((x2 - px) * (y0 - py) - (y2 - py) * (x0 - px)) / area;
+            f32 wc = 1.0f - wa - wb;
+
+            if (wa >= -0.0001f && wb >= -0.0001f && wc >= -0.0001f) {
+                WebRspVertex pixel;
+                pixel.r = wa * a->r + wb * b->r + wc * c->r;
+                pixel.g = wa * a->g + wb * b->g + wc * c->g;
+                pixel.b = wa * a->b + wb * b->b + wc * c->b;
+                pixel.a = wa * a->a + wb * b->a + wc * c->a;
+                state->colorImage[(size_t)y * state->colorImageWidth + (size_t)x] =
+                    WebRsp_PackRGBA5551(&pixel);
+            }
+        }
+    }
+}
+
 static s32 WebRsp_LoadMatrix(WebRspState* state, u32 commandWord, u32 matrixAddress) {
     const Mtx* source = (const Mtx*)WebRsp_ResolveAddress(state, matrixAddress);
     f32 incoming[4][4];
@@ -385,6 +487,27 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 state->unsupportedCommands++;
                 break;
 
+            case (u8)G_SETCIMG: {
+                u32 format = (w0 >> 21) & 7U;
+                u32 size = (w0 >> 19) & 3U;
+
+                state->colorImageWidth = (w0 & 0x0FFFU) + 1U;
+                if (format == G_IM_FMT_RGBA && size == G_IM_SIZ_16b) {
+                    state->colorImage = (u16*)WebRsp_ResolveAddress(state, w1);
+                } else {
+                    state->colorImage = NULL;
+                    state->unsupportedCommands++;
+                }
+                break;
+            }
+
+            case (u8)G_SETSCISSOR:
+                state->scissorLeft = (s32)((w0 >> 12) & 0x0FFFU) / 4;
+                state->scissorTop = (s32)(w0 & 0x0FFFU) / 4;
+                state->scissorRight = (s32)((w1 >> 12) & 0x0FFFU) / 4;
+                state->scissorBottom = (s32)(w1 & 0x0FFFU) / 4;
+                break;
+
             case (u8)G_RDPFULLSYNC:
                 state->hasRdpFullSync = 1;
                 break;
@@ -461,23 +584,38 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
             }
 
-            case G_TRI1:
+            case G_TRI1: {
+                s32 firstVertex = state->outputCount;
                 result = WebRsp_EmitTriangle(state, w0 & 0x00FFFFFF);
                 if (result != 0) {
                     return result;
                 }
+                WebRsp_RasterizeTriangle(state, &state->output[firstVertex],
+                                         &state->output[firstVertex + 1],
+                                         &state->output[firstVertex + 2]);
                 break;
+            }
 
 #if defined(G_TRI2)
-            case G_TRI2:
+            case G_TRI2: {
+                s32 firstVertex = state->outputCount;
                 result = WebRsp_EmitTriangle(state, w0 & 0x00FFFFFF);
-                if (result == 0) {
-                    result = WebRsp_EmitTriangle(state, w1);
-                }
                 if (result != 0) {
                     return result;
                 }
+                WebRsp_RasterizeTriangle(state, &state->output[firstVertex],
+                                         &state->output[firstVertex + 1],
+                                         &state->output[firstVertex + 2]);
+                firstVertex = state->outputCount;
+                result = WebRsp_EmitTriangle(state, w1);
+                if (result != 0) {
+                    return result;
+                }
+                WebRsp_RasterizeTriangle(state, &state->output[firstVertex],
+                                         &state->output[firstVertex + 1],
+                                         &state->output[firstVertex + 2]);
                 break;
+            }
 #endif
 
             case G_DL: {
@@ -520,6 +658,10 @@ s32 WebRsp_RunDisplayList(const Gfx* displayList, WebRspVertex* output, s32 outp
 
     WebRsp_SetIdentity(state.modelViewStack[0]);
     WebRsp_SetIdentity(state.projectionStack[0]);
+    state.scissorLeft = 0;
+    state.scissorTop = 0;
+    state.scissorRight = WEB_RSP_FRAMEBUFFER_WIDTH;
+    state.scissorBottom = WEB_RSP_FRAMEBUFFER_HEIGHT;
     state.output = output;
     state.outputCapacity = outputCapacity;
     state.commandBudget = 100000;
