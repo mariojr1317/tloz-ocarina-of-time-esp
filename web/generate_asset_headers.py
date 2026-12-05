@@ -43,6 +43,7 @@ def main() -> int:
     from tools.assets.extract.extase_oot64 import dlist_resources
 
     dlist_resources.EXPLICIT_DL_AND_TEX_SIZES = False
+    z64_resource_handlers.register_resource_handlers()
 
     vc = version_config.load_version_config(args.version)
     pools = get_resources_desc(vc)
