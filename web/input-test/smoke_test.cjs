@@ -67,6 +67,13 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRsp_TestVertexX(0), -400 / 1024, "pushed half-scale matrix");
     assert.equal(Module._WebRsp_TestVertexX(3), -800 / 1024, "pop restores previous matrix");
 
+    assert.equal(Module._WebRsp_TestStateRun(), 0, "RSP state-only list decodes");
+    assert.equal(Module._WebRsp_TestUnsupportedCount(), 0, "geometry and basic color state are recognized");
+    assert.equal(Module._WebRsp_TestGeometryMode(), Module._WebRsp_TestExpectedGeometryMode(), "geometry set/clear mask");
+    assert.equal(Module._WebRsp_TestPrimitiveColor() >>> 0, 0xC86432FF, "primitive RGBA command");
+    assert.equal(Module._WebRsp_TestEnvironmentColor() >>> 0, 0x0A141EFF, "environment RGBA command");
+    assert.equal(Module._WebRsp_TestStateFlags(), 1, "color state flags");
+
     const outputPtr = Module._WebRsp_TestOutputPtr() >>> 2;
     const firstVertex = Module.HEAPF32.subarray(outputPtr, outputPtr + 7);
     assert.equal(firstVertex[0], -400 / 1024, "WASM output buffer X from the last matrix-stack draw");

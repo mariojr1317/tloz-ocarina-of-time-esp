@@ -13,12 +13,30 @@ typedef struct WebRspState {
     s32 modelViewDepth;
     s32 projectionDepth;
     s32 hasMatrix;
+    u32 geometryMode;
+    u32 primitiveColor;
+    u32 environmentColor;
+    u32 fogColor;
+    u32 combineMux0;
+    u32 combineMux1;
+    u8 hasPrimitiveColor;
+    u8 hasEnvironmentColor;
+    u8 hasFogColor;
+    u8 hasCombine;
     WebRspVertex* output;
     s32 outputCapacity;
     s32 outputCount;
     s32 unsupportedCommands;
     s32 commandBudget;
 } WebRspState;
+
+static WebRspDiagnostics sWebRspLastDiagnostics;
+
+void WebRsp_GetLastDiagnostics(WebRspDiagnostics* diagnostics) {
+    if (diagnostics != NULL) {
+        *diagnostics = sWebRspLastDiagnostics;
+    }
+}
 
 static void WebRsp_SetIdentity(f32 matrix[4][4]) {
     s32 row;
@@ -279,6 +297,37 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
             }
 
+            case G_GEOMETRYMODE:
+                state->geometryMode &= w0 & 0x00FFFFFFU;
+                state->geometryMode |= w1;
+                break;
+
+            case (u8)G_SETPRIMCOLOR:
+                state->primitiveColor = w1;
+                state->hasPrimitiveColor = 1;
+                break;
+
+            case (u8)G_SETENVCOLOR:
+                state->environmentColor = w1;
+                state->hasEnvironmentColor = 1;
+                break;
+
+            case (u8)G_SETFOGCOLOR:
+                state->fogColor = w1;
+                state->hasFogColor = 1;
+                break;
+
+            case (u8)G_SETCOMBINE:
+                state->combineMux0 = w0 & 0x00FFFFFFU;
+                state->combineMux1 = w1;
+                state->hasCombine = 1;
+                state->unsupportedCommands++;
+                break;
+
+            case (u8)G_RDPSETOTHERMODE:
+                state->unsupportedCommands++;
+                break;
+
             case G_MOVEWORD: {
                 u32 index = (w0 >> 16) & 0xFFU;
                 u32 offset = w0 & 0xFFFFU;
@@ -383,6 +432,18 @@ s32 WebRsp_RunDisplayList(const Gfx* displayList, WebRspVertex* output, s32 outp
     state.outputCapacity = outputCapacity;
     state.commandBudget = 100000;
     result = WebRsp_RunList(&state, displayList, 0);
+
+    sWebRspLastDiagnostics.geometryMode = state.geometryMode;
+    sWebRspLastDiagnostics.primitiveColor = state.primitiveColor;
+    sWebRspLastDiagnostics.environmentColor = state.environmentColor;
+    sWebRspLastDiagnostics.fogColor = state.fogColor;
+    sWebRspLastDiagnostics.combineMux0 = state.combineMux0;
+    sWebRspLastDiagnostics.combineMux1 = state.combineMux1;
+    sWebRspLastDiagnostics.unsupportedCommands = (u32)state.unsupportedCommands;
+    sWebRspLastDiagnostics.hasPrimitiveColor = state.hasPrimitiveColor;
+    sWebRspLastDiagnostics.hasEnvironmentColor = state.hasEnvironmentColor;
+    sWebRspLastDiagnostics.hasFogColor = state.hasFogColor;
+    sWebRspLastDiagnostics.hasCombine = state.hasCombine;
 
     if (unsupportedCommands != NULL) {
         *unsupportedCommands = state.unsupportedCommands;

@@ -21,17 +21,34 @@ typedef struct WebRspVertex {
     f32 a;
 } WebRspVertex;
 
+typedef struct WebRspDiagnostics {
+    u32 geometryMode;
+    u32 primitiveColor;
+    u32 environmentColor;
+    u32 fogColor;
+    u32 combineMux0;
+    u32 combineMux1;
+    u32 unsupportedCommands;
+    u8 hasPrimitiveColor;
+    u8 hasEnvironmentColor;
+    u8 hasFogColor;
+    u8 hasCombine;
+} WebRspDiagnostics;
+
 /*
- * Decode the F3DEX2 commands implemented by this first backend slice.
- * This currently supports display-list calls, vertex loads, TRI1/TRI2 and
- * END. Other commands are counted as unsupported and do not emit geometry.
- * Positions are passed through as clip-space test coordinates; transforms,
- * lighting, texture state and RDP state are future milestones.
+ * Decode the F3DEX2 commands implemented by this first backend slice:
+ * display-list calls, segment bases, modelview/projection matrices, vertex
+ * loads, geometry flags, triangles and a subset of RDP color state.
+ *
+ * It does not yet implement N64 lighting, texture sampling, the full RDP
+ * combiner/raster pipeline, clipping, sprite microcode or audio tasks.
+ * Positions output to WebGL are clip-space coordinates.
  *
  * Returns emitted vertex count, or a negative error code.
  */
 s32 WebRsp_RunDisplayList(const Gfx* displayList, WebRspVertex* output, s32 outputCapacity,
                           s32* unsupportedCommands);
+void WebRsp_GetLastDiagnostics(WebRspDiagnostics* diagnostics);
 
 #ifdef __cplusplus
 }

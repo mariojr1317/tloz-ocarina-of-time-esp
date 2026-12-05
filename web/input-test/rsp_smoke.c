@@ -39,6 +39,8 @@ static Mtx sScaleMatrix;
 static Mtx sScaleMatrixHalf;
 static Gfx sMatrixList[4];
 static Gfx sMatrixStackList[7];
+static Gfx sStateList[5];
+static WebRspDiagnostics sDiagnostics;
 static WebRspVertex sOutput[12];
 static s32 sOutputCount;
 static s32 sUnsupportedCount;
@@ -100,6 +102,40 @@ RSP_SMOKE_EXPORT s32 WebRsp_TestMatrixStackRun(void) {
     WebRsp_BuildMatrixStackList();
     sOutputCount = WebRsp_RunDisplayList(sMatrixStackList, sOutput, 12, &sUnsupportedCount);
     return sOutputCount;
+}
+
+RSP_SMOKE_EXPORT s32 WebRsp_TestStateRun(void) {
+    Gfx* command = sStateList;
+
+    gSPSetGeometryMode(command++, G_LIGHTING | G_SHADE | G_SHADING_SMOOTH);
+    gSPClearGeometryMode(command++, G_LIGHTING);
+    gDPSetPrimColor(command++, 0, 0, 200, 100, 50, 255);
+    gDPSetEnvColor(command++, 10, 20, 30, 255);
+    gSPEndDisplayList(command++);
+
+    sOutputCount = WebRsp_RunDisplayList(sStateList, sOutput, 12, &sUnsupportedCount);
+    WebRsp_GetLastDiagnostics(&sDiagnostics);
+    return sOutputCount;
+}
+
+RSP_SMOKE_EXPORT u32 WebRsp_TestGeometryMode(void) {
+    return sDiagnostics.geometryMode;
+}
+
+RSP_SMOKE_EXPORT u32 WebRsp_TestExpectedGeometryMode(void) {
+    return G_SHADE | G_SHADING_SMOOTH;
+}
+
+RSP_SMOKE_EXPORT u32 WebRsp_TestPrimitiveColor(void) {
+    return sDiagnostics.primitiveColor;
+}
+
+RSP_SMOKE_EXPORT u32 WebRsp_TestEnvironmentColor(void) {
+    return sDiagnostics.environmentColor;
+}
+
+RSP_SMOKE_EXPORT s32 WebRsp_TestStateFlags(void) {
+    return sDiagnostics.hasPrimitiveColor && sDiagnostics.hasEnvironmentColor;
 }
 
 RSP_SMOKE_EXPORT s32 WebRsp_TestUnsupportedCount(void) {

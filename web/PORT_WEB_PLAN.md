@@ -43,11 +43,20 @@ Las listas GBI no son llamadas WebGL. La capa web debe decodificar el microcodig
 
 ## Hitos de desarrollo
 
-- [ ] **Hito 1 — inventario de compatibilidad:** localizar ensamblador MIPS, intrinsics, APIs libultra usadas y dependencias de hardware; separar codigo portable de codigo especifico de plataforma.
+- [x] **Inventario inicial:** auditoria estatica automatizada de 1,721 archivos; se detectaron referencias de plataforma, ensamblador inline y macros GBI. El workflow `Web Port Source Audit` publica el resumen en Actions.
+- [x] **Entrada WASM inicial:** adaptador de teclado/Gamepad a `PadMgr` y `Input`; compila junto con `src/libu64/pad.c` original y usa `PadUtils_UpdateRelXY`.
+- [x] **Matematicas originales:** `sys_math_atan.c`, `sys_math3d.c`, `z_skin_matrix.c` y `libultra/gu/mtxutil.c` compilan y pasan pruebas en WASM.
+- [x] **RSP geometrico inicial:** decodificacion de display lists F3DEX2, segmentos, vertices, triangulos, matrices 16.16 y stack modelview; captura basica de flags geometricos y colores RDP.
+- [x] **ROM/DMA inicial:** normalizacion local de `.z64/.v64/.n64`, lectura fisica, exploracion de `dmadata`, lectura VROM sin comprimir y Yaz0 mediante el descompresor del proyecto. El wrapper web implementa `DmaMgr_Init`, `DmaMgr_RequestSync` y una version sin hilos de `DmaMgr_RequestAsync`.
+- [ ] **Hito 1 — inventario de compatibilidad completo:** localizar ensamblador MIPS, intrinsics, APIs libultra usadas y dependencias de hardware; separar codigo portable de codigo especifico de plataforma.
 - [ ] **Hito 2 — arranque WASM minimo:** compilar un subconjunto real de este codigo con Emscripten y una capa de sistema inicial. El resultado debe ser un artefacto compilado, no solo un HTML vacio.
-- [ ] **Hito 3 — salida de video:** ejecutar las listas de comandos necesarias para una primera escena real del juego.
+- [ ] **Hito 3 — salida de video completa:** matrices de luces, transformacion de normales, clipping, texturas/TMEM/TLUT, combinadores, profundidad, scissor y los comandos RDP usados por una escena real. La prueba actual solo rasteriza triangulos de prueba con color por vertice.
 - [ ] **Hito 4 — audio y entrada:** reproducir audio y controlar el juego desde navegador.
 - [ ] **Hito 5 — guardado y prueba:** guardar localmente, probar el arranque y documentar compatibilidad y fallos.
+
+## Estado verificado de la capa parcial
+
+El workflow `Web Port Input and RSP Geometry` compila los subsistemas anteriores con Emscripten y ejecuta sus pruebas en Node. **Esto no significa que el juego haya arrancado**: todavia no existe un build del juego completo, ni una implementacion completa de RSP/RDP, ni la capa libultra de threads/eventos/VI/AI necesaria para la ejecucion normal. El archivo `web/input-test/input-test.html` es solo una pagina diagnostica.
 
 ## Criterio para habilitar GitHub Pages
 
