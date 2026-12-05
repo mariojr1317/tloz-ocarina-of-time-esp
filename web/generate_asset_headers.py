@@ -33,7 +33,13 @@ def main() -> int:
         "--only",
         nargs="*",
         default=[],
-        help="Only emit headers for these paths below assets/, e.g. objects/gameplay_dangeon_keep",
+        help="Emit headers for exact paths below assets/",
+    )
+    parser.add_argument(
+        "--prefix",
+        nargs="*",
+        default=[],
+        help="Emit headers for all asset paths below these prefixes, e.g. objects",
     )
     args = parser.parse_args()
 
@@ -48,6 +54,7 @@ def main() -> int:
     vc = version_config.load_version_config(args.version)
     pools = get_resources_desc(vc)
     only = {Path(item) for item in args.only}
+    prefixes = {Path(item) for item in args.prefix}
     output_root = args.output.resolve()
     output_root.mkdir(parents=True, exist_ok=True)
     emitted = 0
@@ -56,7 +63,11 @@ def main() -> int:
         selected = [
             coll
             for coll in pool.collections
-            if not only or coll.out_path in only
+            if (
+                (not only and not prefixes)
+                or coll.out_path in only
+                or any(prefix == coll.out_path or prefix in coll.out_path.parents for prefix in prefixes)
+            )
         ]
         if not selected:
             continue
