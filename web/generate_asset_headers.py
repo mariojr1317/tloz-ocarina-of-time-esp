@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Generate declaration-only asset headers from the repository's XML descriptors.
+
+This does not read, extract, embed, or distribute ROM data. It writes only C
+extern declarations into the CI build directory, never into the tracked tree.
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools import version_config  # noqa: E402
+from tools.assets.descriptor.base import (  # noqa: E402
+    BaseromFileBackingMemory,
+    get_resources_desc,
+)
+from tools.assets.extract import z64_resource_handlers  # noqa: E402
+from tools.assets.extract.extase import File  # noqa: E402
+from tools.assets.extract.z64_resource_handlers import (  # noqa: E402
+    ResourceNeedsPostProcessWithPoolResourcesException,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--version", default="gc-eu-mq")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--only",
+        nargs="*",
+        default=[],
+        help="Only emit headers for these paths below assets/, e.g. objects/gameplay_dangeon_keep",
+    )
+    args = parser.parse_args()
+
+    # Declaration-only mode: XML descriptors provide the declarations, but
+    # exact display-list lengths are discovered by parsing ROM bytes. Unsized
+    # extern arrays avoid guessing lengths or inventing resource contents.
+    from tools.assets.extract.extase_oot64 import dlist_resources
+
+    dlist_resources.EXPLICIT_DL_AND_TEX_SIZES = False
+
+    vc = version_config.load_version_config(args.version)
+    pools = get_resources_desc(vc)
+    only = {Path(item) for item in args.only}
+    output_root = args.output.resolve()
+    output_root.mkdir(parents=True, exist_ok=True)
+    emitted = 0
+
+    for pool in pools:
+        selected = [
+            coll
+            for coll in pool.collections
+            if not only or coll.out_path in only
+        ]
+        if not selected:
+            continue
+
+        files_by_collection = {}
+        resources_by_desc = {}
+        pending_callbacks = []
+
+        # Instantiate descriptors for the whole related XML pool so texture
+        # and TLUT references can resolve, but never ask resources to parse
+        # file.data (which is deliberately absent).
+        for collection in pool.collections:
+            if not isinstance(collection.backing_memory, BaseromFileBackingMemory):
+                continue
+            file = File(collection.backing_memory.name, size=0, alignment=8)
+            files_by_collection[collection] = file
+            for desc in collection.resources:
+                try:
+                    resource = z64_resource_handlers.get_resource_from_desc(file, desc)
+                except ResourceNeedsPostProcessWithPoolResourcesException as exc:
+                    resource = exc.resource
+                    pending_callbacks.append(exc)
+                file.add_resource(resource)
+                resources_by_desc[desc] = resource
+
+        for exc in pending_callbacks:
+            exc.callback(resources_by_desc)
+
+        for collection in selected:
+            file = files_by_collection.get(collection)
+            if file is None:
+                continue
+            rel_dir = Path("assets") / collection.out_path
+            header_path = output_root / rel_dir / f"{file.name}.h"
+            header_path.parent.mkdir(parents=True, exist_ok=True)
+
+            # Preserve any declarations already supplied in the repository.
+            if header_path.exists():
+                continue
+
+            guard = (file.name + "_H").upper()
+            includes = set()
+            for resource in file._resources:
+                includes.update(resource.get_h_includes())
+
+            with header_path.open("w", encoding="utf-8", newline="\n") as header:
+                header.write(f"#ifndef {guard}\n#define {guard}\n\n")
+                for include in sorted(includes):
+                    header.write(f'#include "{include}"\n')
+                header.write("\n")
+                for resource in file._resources:
+                    try:
+                        resource.write_c_declaration(header)
+                    except Exception as exc:
+                        raise RuntimeError(
+                            f"Cannot declare {resource.name} in {header_path}"
+                        ) from exc
+                header.write(f"\n#endif /* {guard} */\n")
+
+            emitted += 1
+            print(f"Generated declarations: {header_path.relative_to(output_root)}")
+
+    if emitted == 0:
+        print("No missing headers needed generation for the selected XML paths.")
+    print(f"Generated {emitted} declaration-only header(s); no ROM bytes were read.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
