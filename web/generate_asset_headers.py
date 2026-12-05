@@ -7,11 +7,25 @@ extern declarations into the CI build directory, never into the tracked tree.
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 import sys
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
+
+def get_existing_enum_names() -> set[str]:
+    """Return enum tags already declared by the original project headers."""
+    enum_names: set[str] = set()
+    for header_path in (ROOT / "include").rglob("*.h"):
+        try:
+            source = header_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        enum_names.update(re.findall(r"typedef\\s+enum\\s+(\\w+)\\s*\\{", source))
+    return enum_names
+
+
 sys.path.insert(0, str(ROOT))
 
 from tools import version_config  # noqa: E402
@@ -59,6 +73,7 @@ def main() -> int:
     output_root = args.output.resolve()
     output_root.mkdir(parents=True, exist_ok=True)
     emitted = 0
+    existing_enum_names = get_existing_enum_names()
 
     for pool in pools:
         selected = [
@@ -126,6 +141,16 @@ def main() -> int:
                 header.write("\n")
                 for resource in file._resources:
                     try:
+                        # Reuse original enum definitions such as PlayerLimb
+                        # from include/*.h; never redeclare them from an asset.
+                        if (
+                            hasattr(resource, "enum_name")
+                            and resource.enum_name in existing_enum_names
+                        ):
+                            header.write(
+                                f"extern {resource.get_c_declaration_base()};\\n"
+                            )
+                            continue
                         resource.write_c_declaration(header)
                     except AssertionError as exc:
                         # Declaration-only mode has no ROM bytes, so a skeleton's
