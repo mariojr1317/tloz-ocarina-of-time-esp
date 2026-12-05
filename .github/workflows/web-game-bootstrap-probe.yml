@@ -16,6 +16,7 @@ on:
       - "src/libultra/io/**"
       - "src/libu64/**"
       - "src/libc64/**"
+      - "src/buffers/**"
       - "include/**"
       - "web/port/**"
       - "web/generate_asset_headers.py"
@@ -35,6 +36,7 @@ on:
       - "src/libultra/io/**"
       - "src/libu64/**"
       - "src/libc64/**"
+      - "src/buffers/**"
       - "include/**"
       - "web/port/**"
       - "web/generate_asset_headers.py"
@@ -47,7 +49,7 @@ permissions:
 
 jobs:
   compile:
-    name: Compile original game startup and browser memory/audio adapters
+    name: Compile and link-audit the original browser startup path
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout source
@@ -60,9 +62,44 @@ jobs:
           version: 3.1.64
       - name: Compile startup path
         run: bash web/probe_game_bootstrap.sh
-      - name: Upload wasm32 objects
+      - name: Audit strict WebAssembly link
+        shell: bash
+        run: |
+          set +e
+          emcc build/web-game-bootstrap-probe/*.o \
+            -o build/web-game-bootstrap-probe/web-bootstrap-audit.js \
+            -Wl,--no-entry -Wl,--gc-sections \
+            -sMODULARIZE=1 -sEXPORT_NAME=createOotWebAuditModule \
+            -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=33554432 \
+            -sERROR_ON_UNDEFINED_SYMBOLS=1 \
+            -sEXPORTED_FUNCTIONS='["_WebGame_Start","_WebGame_Frame","_WebGame_GetFrameBuffer","_WebGame_IsStarted","_WebGame_LastStartupError","_WebRom_Load","_WebRom_Unload","_WebRom_GetSize","_WebRom_Read","_WebRom_FindDmaTable","_malloc","_free"]' \
+            > build/web-game-bootstrap-probe/link-audit.log 2>&1
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "STRICT_LINK=PASS"
+            echo "The current browser startup object set links. This is not yet a playable build until runtime ROM boot and rendering are verified."
+          else
+            echo "STRICT_LINK=BLOCKED"
+            echo "The compile probe passed, but the original startup path still has unresolved link dependencies:"
+            python3 - <<'PY'
+          import collections
+          import pathlib
+          import re
+          path = pathlib.Path("build/web-game-bootstrap-probe/link-audit.log")
+          log = path.read_text(errors="replace")
+          symbols = re.findall(r"undefined symbol:\\s*([^\\s,]+)", log)
+          for symbol, count in collections.Counter(symbols).most_common(80):
+              print(f"{count:4} {symbol}")
+          if not symbols:
+              print("\\n".join(log.splitlines()[-100:]))
+          PY
+          fi
+      - name: Upload wasm32 objects and strict-link report
         uses: actions/upload-artifact@v4
         with:
-          name: oot-game-bootstrap-wasm32-objects
-          path: build/web-game-bootstrap-probe/*.o
+          name: oot-game-bootstrap-link-audit
+          path: |
+            build/web-game-bootstrap-probe/*.o
+            build/web-game-bootstrap-probe/link-audit.log
           if-no-files-found: error
