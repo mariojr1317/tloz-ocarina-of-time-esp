@@ -68,7 +68,7 @@ jobs:
           set +e
           emcc build/web-game-bootstrap-probe/*.o \
             -o build/web-game-bootstrap-probe/web-bootstrap-audit.js \
-            -Wl,--no-entry -Wl,--gc-sections \
+            -Wl,--no-entry -Wl,--gc-sections -Wl,--error-limit=0 \
             -sMODULARIZE=1 -sEXPORT_NAME=createOotWebAuditModule \
             -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=33554432 \
             -sERROR_ON_UNDEFINED_SYMBOLS=1 \
