@@ -78,7 +78,12 @@ jobs:
         shell: bash
         run: |
           set +e
-          emcc build/web-game-bootstrap-probe/*.o \
+          mapfile -d '' objects < <(find build/web-game-bootstrap-probe/objects -type f -name '*.o' -print0)
+          if [ "${#objects[@]}" -eq 0 ]; then
+            echo "No WebAssembly objects were produced."
+            exit 1
+          fi
+          emcc "${objects[@]}" \
             -o build/web-game-bootstrap-probe/web-bootstrap-audit.js \
             -Wl,--no-entry -Wl,--gc-sections -Wl,--error-limit=0 \
             -sMODULARIZE=1 -sEXPORT_NAME=createOotWebAuditModule \
@@ -117,6 +122,6 @@ jobs:
         with:
           name: oot-game-bootstrap-link-audit
           path: |
-            build/web-game-bootstrap-probe/*.o
+            build/web-game-bootstrap-probe/objects/
             build/web-game-bootstrap-probe/link-audit.log
           if-no-files-found: error
