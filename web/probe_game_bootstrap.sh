@@ -4,6 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/build/web-game-bootstrap-probe"
 mkdir -p "$OUT"
 make -C "${ROOT}/tools/assets/n64texconv"
+python3 "${ROOT}/web/prepare_overlay_sources.py" --version gc-eu-mq --output "$OUT"
 python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --prefix scenes objects overlays textures misc code --output "${OUT}/headers"
 # Some shared scene declarations are only present in the non-MQ GC-EU config.
 python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu --prefix scenes --output "${OUT}/headers"
@@ -12,7 +13,7 @@ FLAGS=(
   -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
   -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB
   -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0
-  -I"${OUT}/headers" -I"${ROOT}/include" -I"${ROOT}/include/libc" -I"${ROOT}"
+  -I"${OUT}/headers" -I"${OUT}/asset_stubs" -I"${ROOT}/include" -I"${ROOT}/include/libc" -I"${ROOT}"
   -include "${ROOT}/web/port/web_compat.h"
   -Wno-unknown-pragmas -Wno-incompatible-library-redeclaration
 )
@@ -156,7 +157,22 @@ for source in "${SOURCES[@]}"; do
   object="${OUT}/objects/${source%.c}.o"
   mkdir -p "$(dirname "$object")"
   echo "WASM bootstrap source: ${source}"
-  emcc "${FLAGS[@]}" "${ROOT}/${source}" -o "$object"
+  compile_source="${ROOT}/${source}"
+  generated_source="${OUT}/generated_sources/${source}"
+  if [[ -f "$generated_source" ]]; then
+    compile_source="$generated_source"
+    FLAGS+=(-I"$(dirname "${ROOT}/${source}")")
+  fi
+  emcc "${FLAGS[@]}" "$compile_source" -o "$object"
 done
-echo "Original startup, game-state, scene, save, matrix, arena, framebuffer, and browser adapter units compile to wasm32 objects. This remains a compile probe, not a linked or playable game; ROM-derived asset data and full game dependencies are still required."
+
+# Each original overlay keeps its original C logic and static-array symbols;
+# the temporary source copy only provides zeroed compile-time initializers.
+# Before Main starts, generated loaders overwrite those arrays from the ROM.
+loader_source="${OUT}/generated_sources/web/port/web_overlay_asset_loaders.c"
+loader_object="${OUT}/objects/web/port/web_overlay_asset_loaders.o"
+mkdir -p "$(dirname "$loader_object")"
+emcc "${FLAGS[@]}" "$loader_source" -o "$loader_object"
+
+echo "Original startup, game-state, scene, save, matrix, overlay and browser adapter units compile to wasm32 objects. Overlay static assets are loaded from the matching local ROM before the original game starts."
 ls -lh "$OUT"
