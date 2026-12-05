@@ -4,7 +4,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${ROOT}/build/web-game-bootstrap-probe"
 mkdir -p "$OUT"
 make -C "${ROOT}/tools/assets/n64texconv"
-python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --only objects/gameplay_dangeon_keep objects/object_bdoor textures/nintendo_rogo_static textures/title_static textures/parameter_static --prefix scenes --output "${OUT}/headers"
+python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --prefix scenes objects overlays textures misc --output "${OUT}/headers"
 FLAGS=(
   -std=gnu11 -O0 -g0 -c -ffunction-sections -fdata-sections
   -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
@@ -107,8 +107,24 @@ SOURCES=(
   web/port/padmgr_web.c
   web/port/web_game_entry.c
 )
+# Compile every original actor/effect implementation too. The web actor table
+# references their real profile records; omitting them leaves hundreds of
+# unresolved symbols and cannot produce a complete game.
+declare -A SOURCE_SEEN=()
 for source in "${SOURCES[@]}"; do
-  object="${OUT}/$(basename "${source%.c}").o"
+  SOURCE_SEEN["$source"]=1
+done
+while IFS= read -r source; do
+  [[ "$source" == *.inc.c ]] && continue
+  if [[ -z "${SOURCE_SEEN[$source]+present}" ]]; then
+    SOURCES+=("$source")
+    SOURCE_SEEN["$source"]=1
+  fi
+done < <(find src/overlays/actors src/overlays/effects -type f -name '*.c' | sort)
+
+for source in "${SOURCES[@]}"; do
+  object="${OUT}/objects/${source%.c}.o"
+  mkdir -p "$(dirname "$object")"
   echo "WASM bootstrap source: ${source}"
   emcc "${FLAGS[@]}" "${ROOT}/${source}" -o "$object"
 done
