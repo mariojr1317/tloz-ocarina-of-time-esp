@@ -7,7 +7,6 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
-#include <emscripten/emscripten.h>
 #define WEB_OS_EXPORT EMSCRIPTEN_KEEPALIVE
 #else
 #define WEB_OS_EXPORT
@@ -38,7 +37,7 @@ OSViContext* __osViCurr;
 OSViContext* __osViNext;
 u32 __additional_scanline;
 u64 osClockRate = WEB_OS_CLOCK_RATE;
-u32 osMemSize = 8 * 1024 * 1024;
+u32 osMemSize = 16 * 1024 * 1024;
 s32 osTvType = OS_TV_NTSC;
 s32 osRomType;
 void* osRomBase;
