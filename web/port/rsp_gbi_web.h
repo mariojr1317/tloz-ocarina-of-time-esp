@@ -42,12 +42,12 @@ typedef struct WebRspDiagnostics {
 /*
  * Decode the F3DEX2 commands implemented by this first backend slice:
  * display-list calls, segment bases, modelview/projection matrices, vertex
- * loads, directional/ambient lighting, geometry flags, triangles and a subset
- * of RDP color state.
+ * loads, directional/ambient lighting, geometry flags, triangles, color-image
+ * and scissor state, plus basic untextured RGBA5551 triangle rasterization.
  *
- * It does not yet implement texture sampling, the full RDP combiner/raster
- * pipeline, clipping, sprite microcode or audio tasks.
- * Positions output to WebGL are clip-space coordinates.
+ * It does not yet implement texture sampling, TMEM/TLUT, the RDP combiner,
+ * depth testing, accurate clipping, sprite microcode or audio tasks.
+ * The optional WebRspVertex output remains in clip-space coordinates.
  *
  * Returns emitted vertex count, or a negative error code.
  */
