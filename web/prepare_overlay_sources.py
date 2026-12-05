@@ -21,13 +21,13 @@ INCLUDE_RE = re.compile(
     re.MULTILINE,
 )
 DECL_RE = re.compile(
-    r'(?:static\\s+)?(?:const\\s+)?(?P<type>[A-Za-z_]\\w*)\\s+'
-    r'(?P<name>[A-Za-z_]\\w*)\\s*\\[\\s*(?P<count>[^\\]]*)\\s*\\]\\s*=\\s*\\{\\s*',
+    r'(?:static\s+)?(?:const\s+)?(?P<type>[A-Za-z_]\w*)\s+'
+    r'(?P<name>[A-Za-z_]\w*)\s*\[\s*(?P<count>[^\]]*)\s*\]\s*=\s*\{\s*',
     re.MULTILINE,
 )
 SINGLE_DECL_RE = re.compile(
-    r'(?:static\\s+)?(?:const\\s+)?(?P<type>[A-Za-z_]\\w*)\\s+'
-    r'(?P<name>[A-Za-z_]\\w*)\\s*=\\s*\\{\\s*',
+    r'(?:static\s+)?(?:const\s+)?(?P<type>[A-Za-z_]\w*)\s+'
+    r'(?P<name>[A-Za-z_]\w*)\s*=\s*\{\s*',
     re.MULTILINE,
 )
 
@@ -39,6 +39,15 @@ COLLISION_CHILDREN = {
     "WaterBoxes": ("WaterBox", 0x28, "collision_water"),
 }
 COLLISION_TYPE_SIZES = {
+    "Vec3s": 6,
+    "CollisionPoly": 0x10,
+    "SurfaceType": 8,
+    "BgCamInfo": 8,
+    "WaterBox": 0x10,
+}
+COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
+
+TYPE_SIZES = {
     "Vec3s": 6,
     "CollisionPoly": 0x10,
     "SurfaceType": 8,
