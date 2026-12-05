@@ -73,6 +73,8 @@ SOURCES=(
   src/code/z_vimode.c
   src/code/z_rumble.c
   src/code/sys_rumble.c
+  src/audio/game/sfx.c
+  src/audio/game/data.c
   src/libu64/debug.c
 
   # Static web tables and browser platform adapters
