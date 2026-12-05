@@ -1,34 +1,44 @@
 # Port web directo de la decompilacion
 
-## Estado actual
+## Estado
 
-Esta carpeta contiene la auditoria y la planificacion tecnica del port web directo. **Todavia no existe una version jugable en navegador ni un build WebAssembly funcional.**
+**Todavia no existe una version jugable del juego completo.** Este trabajo no usa Shipwright, Ship of Harkinian ni un port externo como motor sustituto: las piezas probadas se compilan desde el codigo de este repositorio.
 
-El objetivo es compilar y adaptar el codigo de este repositorio (src/, include/, data/, assets/) para navegador, conservando la logica del juego. No se usara Ship of Harkinian, Shipwright ni otro port de Zelda como sustituto del codigo fuente.
+La implementacion actual es una base tecnica parcial:
+- Entrada de teclado y Gamepad API conectada a los tipos originales `PadMgr`/`Input`; usa `PadUtils_UpdateRelXY` del proyecto.
+- Codigo original de angulos, geometria 3D y matrices convertido y ejecutado en WebAssembly.
+- Decodificador F3DEX2 inicial: listas anidadas, segmentos, vertices, triangulos, matrices modelview/projection y pila push/pop.
+- Captura inicial de flags geometricos, color primario y color ambiental.
+- Carga local de ROM `.z64`, `.v64` y `.n64`, normalizacion de endian, deteccion de `dmadata`, lectura VROM sin comprimir y Yaz0.
+- Capa web inicial para `DmaMgr_Init`, `DmaMgr_RequestSync` y notificacion sin hilos de `DmaMgr_RequestAsync`.
 
-## Por que no hay un index.html jugable todavia
+El workflow **Web Port Input and RSP Geometry** compila esas partes con Emscripten y ejecuta pruebas en Node. El workflow **Web Port Source Audit** inventaria dependencias del fuente original.
 
-El Makefile original produce una ROM para Nintendo 64/GameCube/iQue. Sus compiladores, ensamblador y enlazador trabajan con MIPS, ABI O32 de 32 bits e instrucciones del procesador R4300. Aunque el target WebAssembly habitual tambien usa punteros de 32 bits, no comparte las instrucciones, convenciones de llamada ni el orden de bytes del objetivo N64 (MIPS big-endian frente a WebAssembly little-endian). Emscripten no puede convertir ese resultado en una aplicacion web con solo cambiar las opciones de compilacion.
+## Probar la pagina de diagnostico
 
-Ademas, el juego llama a servicios de libultra y programa tareas de RSP/RDP. En navegador hay que proporcionar equivalentes para el sistema operativo, la entrada, el audio, el video y la ejecucion de esos comandos graficos. La auditoria y los bloqueos estan descritos en PORT_WEB_PLAN.md.
+1. Abre la ultima ejecucion del workflow **Web Port Input and RSP Geometry** en la pestaña Actions.
+2. Descarga el artefacto `web-port-subsystems-test`.
+3. Sirve su `input-test.html`, `pad-smoke.js` y `pad-smoke.wasm` desde el mismo origen HTTP.
+4. Selecciona tu ROM local en el control de archivo. La pagina mostrara si pudo normalizarla, localizar `dmadata` e inicializar la tabla de DMA.
 
-## Auditoria automatica
+La ROM se carga en la memoria del navegador; no se sube al repositorio. Abrir el HTML directamente desde `file://` puede impedir que el navegador cargue el archivo WASM, por lo que hay que servir esos archivos desde un sitio web o servidor local.
 
-El script web/audit_port.py inventaria referencias a APIs OS, macros GBI, ensamblador inline y patrones de instrucciones MIPS. Se ejecuta con Python 3 sin dependencias:
+## Lo que falta para que sea jugable
 
-    python3 web/audit_port.py
-    python3 web/audit_port.py --format json
+La prueba de diagnostico no arranca `Main()` ni ninguna partida. Aun faltan:
+- Capa de sistema operativo y planificador compatibles con los hilos, colas, temporizadores, interrupciones y eventos libultra.
+- Integracion real del ciclo de video y framebuffers.
+- RSP completo: iluminacion, normales, clipping, luces, textura, transformaciones de textura, sprites y otros comandos de microcodigo.
+- RDP completo: TMEM/TLUT, carga y muestreo de texturas, combinadores, profundidad, scissor, dithering y modos de render.
+- Audio y tareas AI/RSP de audio.
+- Compilar el conjunto de fuentes y overlays que necesita el juego, reemplazando los modulos exclusivos de N64 sin cambiar su logica.
+- Probar arranque, escenas, controles, guardado y estabilidad con una ROM local real.
 
-El workflow **Web Port Source Audit** lo ejecuta en GitHub Actions y publica el resumen en la ejecucion. Es una auditoria estatica, no un build WASM ni una prueba de juego.
+El detalle tecnico y los hitos estan en [PORT_WEB_PLAN.md](PORT_WEB_PLAN.md). No se agrega una publicacion de GitHub Pages del juego hasta que exista un artefacto de juego real y probado.
 
-## Reglas del port
+## Reglas
 
-- El codigo de juego debe proceder de este repositorio.
-- Las adaptaciones para navegador deben estar separadas del codigo de las plataformas originales siempre que sea posible.
-- No se incluira una ROM ni archivos extraidos protegidos en el repositorio o en GitHub Pages.
-- No se declarara un build como funcional hasta que compile desde este codigo y se pruebe en navegador.
-- No se agregara un workflow de despliegue hasta que exista un artefacto web real que publicar.
-
-## Siguiente objetivo verificable
-
-Usar el inventario para clasificar las dependencias MIPS/libultra que impiden compilar directamente. Despues se podran adaptar por etapas el planificador, los mandos, el renderizado y el audio. No se debe confundir una pagina de prueba o un shell HTML con el juego funcionando.
+- El codigo del juego debe proceder de este repositorio.
+- Las adaptaciones para navegador deben quedar separadas del codigo de las plataformas originales cuando sea posible.
+- No se incluyen ROMs ni recursos protegidos en GitHub.
+- Una prueba verde de una capa no se declara como juego jugable.

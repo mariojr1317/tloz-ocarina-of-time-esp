@@ -5,6 +5,13 @@
 #include "dma.h"
 #include "web/port/rom_web.h"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#define WEB_DMA_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+#define WEB_DMA_EXPORT
+#endif
+
 /*
  * Single-threaded browser implementation of the project's DmaMgr interface.
  * Reads complete synchronously from the user's local ROM. This file replaces
@@ -17,6 +24,10 @@ u32 gDmaMgrVerbose;
 size_t gDmaMgrDmaBuffSize;
 
 static s32 sWebDmaReady;
+
+WEB_DMA_EXPORT s32 WebDmaMgr_IsReady(void) {
+    return sWebDmaReady;
+}
 
 void DmaMgr_Init(void) {
     size_t count;

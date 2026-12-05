@@ -60,7 +60,7 @@ canvas { display: block; width: 100%; aspect-ratio: 4 / 3; height: auto; backgro
 <h2>Salida F3DEX2 → WebGL2</h2>
 <canvas id="rsp-preview" width="480" height="360" aria-label="Triángulo de prueba renderizado en WebGL2 desde una lista F3DEX2"></canvas>
 <p id="rsp-state" class="status">Esperando módulo WASM…</p>
-<small>Por ahora se rasteriza geometría triangular con color por vértice. No hay matrices RSP, iluminación, texturas, combinadores ni comandos RDP completos.</small>
+<small>El backend parcial entiende listas anidadas, segmentos, matrices 16.16, TRI1/TRI2, flags geométricos y algunos colores RDP. Aún faltan iluminación, clipping, texturas, combinadores completos, profundidad y sprites.</small>
 </section>
 </main>
 <script src="./pad-smoke.js"></script>
@@ -259,7 +259,20 @@ romFileInput.addEventListener("change", async () => {
 
     const size = ModuleRef._WebRom_GetSize();
     const sizeMb = (size / (1024 * 1024)).toFixed(2);
-    romStatus.textContent = file.name + " · " + sizeMb + " MiB · ROM normalizada y lista para lecturas DMA locales.";
+    const tableResult = ModuleRef._WebRom_FindDmaTable();
+
+    if (tableResult === 0) {
+      const entries = ModuleRef._WebRom_GetDmaEntryCount();
+      ModuleRef._DmaMgr_Init();
+      const dmaReady = ModuleRef._WebDmaMgr_IsReady() === 1;
+      romStatus.textContent =
+        file.name + " · " + sizeMb + " MiB · dmadata detectada: " + entries +
+        " registros · DmaMgr " + (dmaReady ? "listo" : "no inicializado") +
+        ". El contenido permanece local.";
+    } else {
+      romStatus.textContent =
+        file.name + " · " + sizeMb + " MiB · ROM normalizada, pero no se pudo localizar dmadata automáticamente.";
+    }";
   } catch (error) {
     romStatus.textContent = "No se pudo cargar: " + error.message;
   }
