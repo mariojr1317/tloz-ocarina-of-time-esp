@@ -1,45 +1,54 @@
-# WebAssembly port — estado técnico
+# Plan tecnico: port web directo de la decompilacion
 
-## Decisión de implementación
+## Auditoria del codigo actual
 
-La rama web usa una capa de ejecución ya adaptada a navegador: **Ship of Harkinian Web / Emscripten**, enlazada como submódulo en `web/engine`. El motor web implementa el renderizado WebGL, audio, controles, almacenamiento y un extractor que funciona dentro del navegador.
+Esta auditoria se hizo sobre `main`. Los siguientes puntos se comprobaron en los archivos del repositorio:
 
-La decompilación original de este repositorio se conserva intacta. Su Makefile sigue siendo el camino para producir los objetivos N64/GameCube/iQue. Esta rama no afirma que ese Makefile MIPS pueda compilarse directamente con Emscripten.
+| Area | Evidencia | Consecuencia para WebAssembly |
+|---|---|---|
+| Compilacion | `Makefile`: `COMPILER` solo admite `ido` o `gcc`; define herramientas MIPS `AS`, `LD`, `OBJCOPY` y opciones `-march=vr4300`, `-mabi=32` | No existe un target Emscripten; el build actual produce una ROM MIPS, no un ejecutable web |
+| Sistema operativo | `include/ultra64.h`, `src/libultra/`, `src/libu64/` | Hay que implementar o adaptar las funciones de sistema operativo, memoria, colas, temporizadores, DMA e interrupciones que el juego usa |
+| Graficos | `src/code/graph.c`, `src/code/sched.c`, `include/gfx.h`, `include/ultra64/rcp.h` | El juego produce tareas y listas de comandos para RSP/RDP; el navegador necesita una implementacion compatible |
+| Microcodigo | `data/gspF3DZEX2.NoN.fifo.s`, `data/gspF3DZEX2.NoN.PosLight.fifo.s`, `data/gspS2DEX2d.fifo.s`, `rsp/` | Hay que resolver como se ejecutaran los comandos de geometria y sprites; no basta con presentar un canvas |
+| Mandos | `src/code/padmgr.c` | La lectura Joybus debe conectarse a teclado, controles tactiles y Gamepad API |
+| Audio | `src/audio/`, `src/code/sched.c`, `include/audiomgr.h` | El audio y sus tareas deben integrarse con el reloj y el dispositivo de audio del navegador |
+| Recursos | `assets/`, `tools/`, `spec/` | El proceso web debe cargar recursos generados por el proyecto sin incluir ROMs ni datos protegidos en el repositorio |
 
-## Primera integración
+## Arquitectura objetivo
 
-- `web/engine`: submódulo fijado a una revisión concreta del motor web.
-- `.github/workflows/web-port.yml`: compila con Emscripten en GitHub Actions y publica el sitio en GitHub Pages.
-- `web/patch_shell_es.py`: traduce la interfaz de carga al español durante la compilación sin editar el submódulo.
-- `web/README.md`: instrucciones de carga, controles y limitaciones de la primera versión.
+La idea es mantener la logica del juego y sustituir solo las partes que dependen del hardware:
 
-El usuario carga una copia propia del juego (`.z64`, `.n64`, `.v64`) o archivos OTR. La extracción se ejecuta localmente en el navegador; los recursos no se agregan al repositorio.
+1. **Compilacion:** crear un target de navegador separado del Makefile de ROM. Emscripten compilara las unidades C que sean compatibles; el codigo MIPS/ensamblador y las suposiciones de ABI deben clasificarse y adaptarse antes de incluirlos.
+2. **Capa de sistema:** implementar las funciones OS que realmente usa el juego mediante servicios de navegador/WASM: reloj, mensajes, sincronizacion, memoria y ciclo principal. No se debe fingir que un hilo de consola equivale automaticamente a un hilo de libultra.
+3. **Video:** mantener el formato de comandos que emite el juego y construir un backend que los interprete de forma compatible con el microcodigo usado por este proyecto. WebGL2 puede ser el destino de dibujo; el trabajo importante es reproducir las operaciones de geometria, texturas, combinadores, profundidad y sprites.
+4. **Audio:** adaptar la produccion de audio a Web Audio, preservando el comportamiento de secuencias y efectos del proyecto.
+5. **Entrada:** traducir teclado, controles tactiles y Gamepad API a la estructura de mandos que espera el juego.
+6. **Guardado y archivos:** conectar los datos de partida y la carga de recursos con almacenamiento local del navegador, sin subir ROMs o archivos privados.
 
-## Auditoría confirmada del código original
+Esta arquitectura no incorpora otro motor de Zelda. El backend web debe servir al codigo decompilado de este repositorio.
 
-- El Makefile del repositorio solo selecciona N64, GC e iQue; no tiene un destino WebAssembly.
-- `src/code/main.c` inicia gestores de interrupciones, planificación, audio y controles mediante interfaces libultra.
-- `src/code/graph.c` y `src/code/sched.c` programan tareas RSP/RDP y framebuffers.
-- `src/code/padmgr.c` usa comunicación Joybus para mandos N64.
-- El repositorio contiene datos de mensajes ingleses, japoneses, alemanes y franceses; no se encontró un catálogo español completo.
+## Bloqueos que deben resolverse
 
-## Qué funciona en esta primera etapa
+### ABI y ensamblador
 
-- Compilación automatizada del motor web a WASM.
-- Página de carga con textos de interfaz en español.
-- Carga de ROM/OTR desde el navegador.
-- Controles de teclado y Gamepad API implementados por el motor.
-- Almacenamiento local de partidas.
+El build existente usa MIPS R4300, ABI O32, ensamblador MIPS y enlazador MIPS. WASM tiene otro modelo de instrucciones y punteros. Hay que localizar ensamblador, intrinsics, codigo dependiente del tamano de puntero y estructuras cuya distribucion de memoria sea parte del comportamiento. La conversion no es un simple cambio de `CC`.
 
-La verificación de compilación se realiza con GitHub Actions. No se da por completada la traducción de los diálogos hasta incorporar un catálogo español y comprobarlo dentro del juego.
+### libultra y planificador
 
-## Siguientes fases
+`main.c`, `sched.c` y `padmgr.c` dependen de gestores y operaciones del entorno N64. El planificador organiza tareas graficas y de audio y se coordina con eventos de hardware. Hay que identificar las funciones OS efectivamente alcanzadas durante el arranque y proveer una implementacion web coherente.
 
-1. Conseguir un build de Actions correcto y probar la carga de una ROM propia.
-2. Añadir el catálogo español de mensajes del juego y los glifos necesarios, sin reemplazar los demás idiomas.
-3. Ajustar controles, audio y guardados y comparar escenas concretas con la decompilación de origen.
-4. Documentar fallos de la primera versión con logs reproducibles.
+### RSP/RDP
 
-## Restricciones
+Las listas GBI no son llamadas WebGL. La capa web debe decodificar el microcodigo que usa el juego y reproducir sus efectos. Es una parte central del port y no debe reemplazarse por una escena 3D de demostracion.
 
-No se incluyen ROMs, archivos extraídos ni recursos protegidos del juego. La compilación original permanece separada del destino web.
+## Hitos de desarrollo
+
+- [ ] **Hito 1 — inventario de compatibilidad:** localizar ensamblador MIPS, intrinsics, APIs libultra usadas y dependencias de hardware; separar codigo portable de codigo especifico de plataforma.
+- [ ] **Hito 2 — arranque WASM minimo:** compilar un subconjunto real de este codigo con Emscripten y una capa de sistema inicial. El resultado debe ser un artefacto compilado, no solo un HTML vacio.
+- [ ] **Hito 3 — salida de video:** ejecutar las listas de comandos necesarias para una primera escena real del juego.
+- [ ] **Hito 4 — audio y entrada:** reproducir audio y controlar el juego desde navegador.
+- [ ] **Hito 5 — guardado y prueba:** guardar localmente, probar el arranque y documentar compatibilidad y fallos.
+
+## Criterio para habilitar GitHub Pages
+
+No se agregara un workflow de despliegue hasta que el pipeline compile desde este repositorio y produzca los archivos requeridos por el navegador. Un build verde que solo compile un motor externo no cuenta como port de esta decompilacion.
