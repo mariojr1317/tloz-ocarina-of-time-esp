@@ -151,7 +151,39 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRom_GetSize(), 0, "unload ROM");
     assert.equal(Module._WebRom_GetDmaEntryCount(), 0, "unload clears parsed dmadata");
 
-    console.log("PASS: PadMgr, original math/matrices, F3DEX2, 16.16 stack, and local ROM DMA bridge");
+    // Original libultra message-queue API on the cooperative browser backend.
+    Module._WebQueue_Init();
+    assert.equal(Module._WebQueue_Receive(0), -1, "empty nonblocking receive");
+    assert.equal(Module._WebQueue_Send(0x11, 0), 0, "send first message");
+    assert.equal(Module._WebQueue_Send(0x22, 0), 0, "send second message");
+    assert.equal(Module._WebQueue_Send(0x33, 0), -1, "full nonblocking send");
+    assert.equal(Module._WebQueue_Jam(0x44, 0), -1, "jam fails when full");
+    assert.equal(Module._WebQueue_Receive(0), 0, "receive first queued message");
+    assert.equal(Module._WebQueue_LastReceived(), 0x11, "FIFO message order");
+    assert.equal(Module._WebQueue_Jam(0x44, 0), 0, "jam message at queue front");
+    assert.equal(Module._WebQueue_Receive(0), 0, "receive jammed message");
+    assert.equal(Module._WebQueue_LastReceived(), 0x44, "jammed message is first");
+    assert.equal(Module._WebQueue_Receive(0), 0, "receive remaining message");
+    assert.equal(Module._WebQueue_LastReceived(), 0x22, "remaining FIFO message");
+
+    // A blocking receive yields through Asyncify and resumes after the event
+    // loop posts a message.
+    Module._WebQueue_Init();
+    const blockedReceive = Module._WebQueue_BlockingReceive();
+    setTimeout(() => Module._WebQueue_Send(0x55, 0), 10);
+    assert.equal(await blockedReceive, 0, "blocking receive resumes");
+    assert.equal(Module._WebQueue_LastReceived(), 0x55, "blocking receive value");
+
+    // A full blocking send resumes after another callback consumes a slot.
+    Module._WebQueue_Init();
+    assert.equal(Module._WebQueue_Send(0x61, 0), 0, "fill queue slot one");
+    assert.equal(Module._WebQueue_Send(0x62, 0), 0, "fill queue slot two");
+    const blockedSend = Module._WebQueue_BlockingSend(0x63);
+    setTimeout(() => Module._WebQueue_Receive(0), 10);
+    assert.equal(await blockedSend, 0, "blocking send resumes");
+    assert.equal(Module._WebQueue_Count(), 2, "blocking send fills released slot");
+
+    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, and Asyncify message queues");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
