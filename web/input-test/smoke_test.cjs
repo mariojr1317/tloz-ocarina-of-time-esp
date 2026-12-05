@@ -52,6 +52,10 @@ const createModule = require("./pad-smoke.js");
 
     // The original guMtxF2L routine creates a fixed 16.16 matrix; our command
     // decoder loads it and applies it to the same source vertices.
+    assert.equal(Module._WebRsp_TestSegmentRun(), 3, "segmented vertex address emits one triangle");
+    assert.equal(Module._WebRsp_TestUnsupportedCount(), 0, "segment setup and vertex load supported");
+    assert.equal(Module._WebRsp_TestVertexX(0), -800 / 1024, "segment 0x0E resolves to vertex data");
+
     assert.equal(Module._WebRsp_TestMatrixRun(), 3, "matrix display list emits one triangle");
     assert.equal(Module._WebRsp_TestUnsupportedCount(), 0, "matrix command supported");
     assert.equal(Module._WebRsp_TestVertexX(0), -800 / 1024, "matrix-transformed X");

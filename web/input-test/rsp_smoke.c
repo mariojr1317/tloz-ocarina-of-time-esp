@@ -28,6 +28,13 @@ static Gfx sRootList[] = {
     gsSPEndDisplayList(),
 };
 
+static Gfx sSegmentList[] = {
+    gsSPSegment(14, sTestVertices),
+    gsSPVertex((Vtx*)0x0E000000, 3, 0),
+    gsSP1Triangle(0, 1, 2, 0),
+    gsSPEndDisplayList(),
+};
+
 static Mtx sScaleMatrix;
 static Mtx sScaleMatrixHalf;
 static Gfx sMatrixList[4];
@@ -74,6 +81,11 @@ static void WebRsp_BuildMatrixStackList(void) {
 
 RSP_SMOKE_EXPORT s32 WebRsp_TestRun(void) {
     sOutputCount = WebRsp_RunDisplayList(sRootList, sOutput, 12, &sUnsupportedCount);
+    return sOutputCount;
+}
+
+RSP_SMOKE_EXPORT s32 WebRsp_TestSegmentRun(void) {
+    sOutputCount = WebRsp_RunDisplayList(sSegmentList, sOutput, 12, &sUnsupportedCount);
     return sOutputCount;
 }
 

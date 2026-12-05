@@ -6,6 +6,8 @@
 
 typedef struct WebRspState {
     const Vtx* vertexCache[WEB_RSP_VERTEX_CACHE_SIZE];
+    uintptr_t segments[NUM_SEGMENTS];
+    u16 segmentMask;
     f32 modelViewStack[32][4][4];
     f32 projectionStack[4][4][4];
     s32 modelViewDepth;
@@ -90,6 +92,17 @@ static void WebRsp_MultiplyMatrix(const f32 left[4][4], const f32 right[4][4], f
     memcpy(output, result, sizeof(result));
 }
 
+static uintptr_t WebRsp_ResolveAddress(const WebRspState* state, u32 address) {
+    u32 segment = address >> 24;
+    u32 offset = address & 0x00FFFFFFU;
+
+    if (segment < NUM_SEGMENTS && (state->segmentMask & (1U << segment)) != 0) {
+        return state->segments[segment] + offset;
+    }
+
+    return (uintptr_t)address;
+}
+
 static void WebRsp_TransformPoint(const f32 matrix[4][4], const f32 source[4], f32 output[4]) {
     s32 row;
     s32 column;
@@ -169,7 +182,7 @@ static s32 WebRsp_EmitTriangle(WebRspState* state, u32 packedIndices) {
 }
 
 static s32 WebRsp_LoadMatrix(WebRspState* state, u32 commandWord, u32 matrixAddress) {
-    const Mtx* source = (const Mtx*)(uintptr_t)matrixAddress;
+    const Mtx* source = (const Mtx*)WebRsp_ResolveAddress(state, matrixAddress);
     f32 incoming[4][4];
     u32 flags = (commandWord & 0xFF) ^ G_MTX_PUSH;
     s32 isProjection = (flags & G_MTX_PROJECTION) != 0;
@@ -266,6 +279,20 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                 break;
             }
 
+            case G_MOVEWORD: {
+                u32 index = (w0 >> 16) & 0xFFU;
+                u32 offset = w0 & 0xFFFFU;
+
+                if (index == G_MW_SEGMENT && (offset & 3U) == 0 && offset / 4U < NUM_SEGMENTS) {
+                    u32 segment = offset / 4U;
+                    state->segments[segment] = (uintptr_t)w1;
+                    state->segmentMask |= (u16)(1U << segment);
+                } else {
+                    state->unsupportedCommands++;
+                }
+                break;
+            }
+
             case G_VTX: {
                 u32 count = (w0 >> 12) & 0xFF;
                 u32 vertexEnd = (w0 >> 1) & 0x7F;
@@ -282,7 +309,7 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
                     return -6;
                 }
 
-                source = (const Vtx*)(uintptr_t)w1;
+                source = (const Vtx*)WebRsp_ResolveAddress(state, w1);
                 if (source == NULL) {
                     return -7;
                 }
@@ -313,7 +340,7 @@ static s32 WebRsp_RunList(WebRspState* state, const Gfx* displayList, s32 depth)
 #endif
 
             case G_DL: {
-                const Gfx* child = (const Gfx*)(uintptr_t)w1;
+                const Gfx* child = (const Gfx*)WebRsp_ResolveAddress(state, w1);
                 u32 push = (w0 >> 16) & 0xFF;
 
                 if (child == NULL) {
