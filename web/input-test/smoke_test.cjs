@@ -88,6 +88,13 @@ const createModule = require("./pad-smoke.js");
     const entryWords = Module.HEAPU32.slice(entryPtr >>> 2, (entryPtr >>> 2) + 4);
     assert.deepEqual(Array.from(entryWords), [0x200, 0x300, 0x2000, 0], "dmadata big-endian fields");
 
+    assert.equal(Module._WebRom_TestInitDmaMgr(), 0, "initialize browser DmaMgr from parsed dmadata");
+    assert.equal(Module._WebRom_TestDmaMgrSync(), 0, "original DmaMgr_RequestSync API reads VROM");
+    assert.equal(Module._WebRom_TestVromByte(0), canonical[0x310], "DmaMgr sync first byte");
+    assert.equal(Module._WebRom_TestDmaMgrAsync(), 0, "single-threaded async DMA completes");
+    assert.equal(Module._WebRom_TestDmaNotifyCount(), 1, "async DMA notification queued");
+    assert.equal(Module._WebRom_TestDmaNotifyValue(), 0x1234, "async DMA notification value");
+
     assert.equal(Module._WebRom_TestReadRawVrom(), 0, "read uncompressed VROM range");
     for (let i = 0; i < 16; i++) {
         assert.equal(Module._WebRom_TestVromByte(i), canonical[0x310 + i], "raw VROM byte " + i);

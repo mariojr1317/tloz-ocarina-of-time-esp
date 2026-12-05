@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "dma.h"
 #include "web/port/rom_web.h"
 
 #ifdef __EMSCRIPTEN__
@@ -18,6 +19,9 @@
 static uint8_t sTestRom[TEST_ROM_SIZE];
 static uint8_t sDmaBuffer[32];
 static uint8_t sVromBuffer[16];
+static OSMesg sDmaNotifyMessages[1];
+static OSMesgQueue sDmaNotifyQueue;
+static DmaRequest sDmaRequest;
 
 static void WriteBE32(uint8_t* destination, uint32_t value) {
     destination[0] = (uint8_t)(value >> 24);
@@ -98,6 +102,35 @@ ROM_SMOKE_EXPORT int WebRom_TestDmaByte(int index) {
 
 ROM_SMOKE_EXPORT uintptr_t WebRom_TestVromBufferPtr(void) {
     return (uintptr_t)sVromBuffer;
+}
+
+ROM_SMOKE_EXPORT int WebRom_TestInitDmaMgr(void) {
+    DmaMgr_Init();
+    return (gDmaDataTable[2].romStart == TEST_DMA_TABLE_OFFSET &&
+            gDmaDataTable[3].file.vromStart == 0x300 &&
+            gDmaDataTable[5].file.vromEnd == 0) ? 0 : -1;
+}
+
+ROM_SMOKE_EXPORT int WebRom_TestDmaMgrSync(void) {
+    memset(sVromBuffer, 0, sizeof(sVromBuffer));
+    return DmaMgr_RequestSync(sVromBuffer, 0x310, 16);
+}
+
+ROM_SMOKE_EXPORT int WebRom_TestDmaMgrAsync(void) {
+    memset(sDmaNotifyMessages, 0, sizeof(sDmaNotifyMessages));
+    memset(&sDmaNotifyQueue, 0, sizeof(sDmaNotifyQueue));
+    sDmaNotifyQueue.msg = sDmaNotifyMessages;
+    sDmaNotifyQueue.msgCount = 1;
+    return DmaMgr_RequestAsync(&sDmaRequest, sVromBuffer, 0x310, 16, 0,
+                               &sDmaNotifyQueue, (OSMesg)(uintptr_t)0x1234);
+}
+
+ROM_SMOKE_EXPORT int WebRom_TestDmaNotifyCount(void) {
+    return sDmaNotifyQueue.validCount;
+}
+
+ROM_SMOKE_EXPORT int WebRom_TestDmaNotifyValue(void) {
+    return (int)(uintptr_t)sDmaNotifyMessages[0];
 }
 
 ROM_SMOKE_EXPORT int WebRom_TestReadRawVrom(void) {
