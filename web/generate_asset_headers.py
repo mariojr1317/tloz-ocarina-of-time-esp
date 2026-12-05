@@ -71,7 +71,12 @@ def main() -> int:
         for collection in pool.collections:
             if not isinstance(collection.backing_memory, BaseromFileBackingMemory):
                 continue
-            file = File(collection.backing_memory.name, size=0, alignment=8)
+            # Resource constructors validate offsets against File.size.
+            # Use a virtual address range based only on XML offsets; no bytes are
+            # allocated, read, or synthesized in declaration-only mode.
+            largest_offset = max((desc.offset for desc in collection.resources), default=0)
+            virtual_size = largest_offset + 0x1000000
+            file = File(collection.backing_memory.name, size=virtual_size, alignment=8)
             files_by_collection[collection] = file
             for desc in collection.resources:
                 try:
