@@ -330,100 +330,254 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             int(item["offset"]) + int(item["size"])
             for item in appended_assets
             if str(item["kind"]) not in COLLISION_CHILD_KINDS
+            and str(item["kind"]) != "collision_header"
         ) if any(
             str(item["kind"]) not in COLLISION_CHILD_KINDS
+            and str(item["kind"]) != "collision_header"
             for item in appended_assets
         ) else 0
         if required_end:
             loader_lines.append(f"    if (overlaySize < 0x{required_end:X}U) return -2;")
 
-        children_by_collision: dict[str, dict[str, str]] = {}
+        # Copy ordinary overlay assets at their XML-declared offsets.
         for item in appended_assets:
-            if str(item["kind"]) in COLLISION_CHILD_KINDS:
-                children_by_collision.setdefault(str(item["collision_name"]), {})[str(item["kind"])] = str(item["symbol"])
-
-        for item in appended_assets:
-            symbol = str(item["symbol"])
-            size = int(item["size"])
             kind = str(item["kind"])
-            if kind == "collision_header":
-                offset = int(item["offset"])
-                loader_lines += [
-                    f"    if (sizeof({symbol}) != 0x2CU || overlaySize < 0x{offset + 0x2C:X}U) return -3;",
-                    f"    memcpy(&{symbol}, overlayData + 0x{offset:X}U, 0x2CU);",
-                    f"    WebOverlay_Swap16(&{symbol}, 0x10U);",
-                    f"    WebOverlay_Swap16((u8*)&{symbol} + 0x14U, 2U);",
-                    f"    WebOverlay_Swap16((u8*)&{symbol} + 0x24U, 2U);",
-                ]
-                children = children_by_collision.get(symbol, {})
-                for child_kind, field_name, null_expr, ptr_type in (
-                    ("collision_vtx", "vtxList", f"{symbol}.numVertices", "Vec3s*"),
-                    ("collision_poly", "polyList", f"{symbol}.numPolygons", "CollisionPoly*"),
-                    ("collision_surface", "surfaceTypeList", f"{symbol}.numPolygons", "SurfaceType*"),
-                    ("collision_bgcam", "bgCamList", "1", "BgCamInfo*"),
-                    ("collision_water", "waterBoxes", f"{symbol}.numWaterBoxes", "WaterBox*"),
-                ):
-                    child_symbol = children.get(child_kind)
-                    if child_symbol:
-                        loader_lines.append(f"    {symbol}.{field_name} = ({ptr_type}){child_symbol};")
-                    else:
-                        loader_lines.append(f"    if ({null_expr} != 0U) return -4;")
-                        loader_lines.append(f"    {symbol}.{field_name} = NULL;")
-            elif kind in COLLISION_CHILD_KINDS:
-                collision_offset = int(item["collision_offset"])
-                field_offset = int(item["field_offset"])
-                vram_start = overlay_vram_start
-                child_vram_offset = f"WebOverlay_ReadBE32(overlayData + 0x{collision_offset + field_offset:X}U)"
-                loader_lines += [
-                    f"    if (sizeof({symbol}) != 0x{size:X}U) return -5;",
-                    f"    {{ u32 address = {child_vram_offset}; size_t offset; if (address == 0U || address < 0x{vram_start:X}U) return -6; offset = (size_t)(address - 0x{vram_start:X}U); if (offset > overlaySize || 0x{size:X}U > overlaySize - offset) return -7; memcpy({symbol}, overlayData + offset, 0x{size:X}U); }}",
-                ]
-                if kind == "collision_vtx" or kind == "collision_poly":
-                    loader_lines.append(f"    WebOverlay_Swap16({symbol}, sizeof({symbol}));")
-                elif kind == "collision_surface":
-                    loader_lines.append(f"    WebOverlay_Swap32({symbol}, sizeof({symbol}));")
-                elif kind == "collision_bgcam":
-                    loader_lines += [
-                        f"    for (size_t i = 0; i < {int(item['count'])}U; i++) {{",
-                        f"        const u8* raw = overlayData + (size_t)(WebOverlay_ReadBE32(overlayData + 0x{collision_offset + field_offset:X}U) - 0x{vram_start:X}U) + i * 8U;",
-                        f"        u32 dataAddress = WebOverlay_ReadBE32(raw + 4U);",
-                        f"        s16 dataCount = (s16)WebOverlay_ReadBE16(raw + 2U);",
-                        f"        {symbol}[i].setting = WebOverlay_ReadBE16(raw);",
-                        f"        {symbol}[i].count = dataCount;",
-                        "        if (dataAddress == 0U) {",
-                        f"            {symbol}[i].bgCamFuncData = NULL;",
-                        "        } else {",
-                        f"            size_t dataOffset; size_t dataSize; void* cameraData;",
-                        f"            if (dataCount <= 0 || dataAddress < 0x{vram_start:X}U) return -8;",
-                        f"            dataOffset = (size_t)(dataAddress - 0x{vram_start:X}U);",
-                        "            dataSize = (size_t)dataCount * 0x12U;",
-                        "            if (dataOffset > overlaySize || dataSize > overlaySize - dataOffset) return -9;",
-                        "            cameraData = malloc(dataSize); if (cameraData == NULL) return -10;",
-                        "            memcpy(cameraData, overlayData + dataOffset, dataSize);",
-                        "            WebOverlay_Swap16(cameraData, dataSize);",
-                        f"            {symbol}[i].bgCamFuncData = (Vec3s*)cameraData;",
-                        "        }",
-                        "    }",
-                    ]
-                elif kind == "collision_water":
-                    loader_lines += [
-                        f"    for (size_t i = 0; i < {int(item['count'])}U; i++) {{",
-                        f"        WebOverlay_Swap16((u8*)&{symbol}[i], 10U);",
-                        f"        WebOverlay_Swap32((u8*)&{symbol}[i] + 12U, 4U);",
-                        "    }",
-                    ]
-            else:
-                offset = int(item["offset"])
-                loader_lines.append(f"    if (sizeof({symbol}) != 0x{size:X}U) return -11;")
-                loader_lines.append(
-                    f"    memcpy({symbol}, overlayData + 0x{offset:X}U, 0x{size:X}U);"
+            if kind in COLLISION_CHILD_KINDS or kind == "collision_header":
+                continue
+            symbol = str(item["symbol"])
+            offset = int(item["offset"])
+            size = int(item["size"])
+            loader_lines += [
+                f"    if (sizeof({symbol}) != 0x{size:X}U || overlaySize < 0x{offset + size:X}U) return -11;",
+                f"    memcpy({symbol}, overlayData + 0x{offset:X}U, 0x{size:X}U);",
+            ]
+            if kind == "swap16":
+                loader_lines.append(f"    WebOverlay_Swap16({symbol}, sizeof({symbol}));")
+            elif kind == "swap32":
+                loader_lines.append(f"    WebOverlay_Swap32({symbol}, sizeof({symbol}));")
+            elif kind == "vtx":
+                loader_lines.append(f"    WebOverlay_SwapVtx({symbol}, sizeof({symbol}));")
+
+        collision_headers = {
+            str(item["symbol"]): item
+            for item in appended_assets
+            if str(item["kind"]) == "collision_header"
+        }
+        children_by_collision: dict[str, dict[str, dict[str, object]]] = {}
+        for item in appended_assets:
+            kind = str(item["kind"])
+            if kind in COLLISION_CHILD_KINDS:
+                children_by_collision.setdefault(str(item["collision_name"]), {})[kind] = item
+
+        collision_names = sorted(set(collision_headers) | set(children_by_collision))
+        for collision_name in collision_names:
+            header_item = collision_headers.get(collision_name)
+            if header_item is None:
+                raise RuntimeError(
+                    f"Collision children for {collision_name} in {source_rel} have no CollisionHeader include"
                 )
-                if kind == "swap16":
-                    loader_lines.append(f"    WebOverlay_Swap16({symbol}, sizeof({symbol}));")
-                elif kind == "swap32":
-                    loader_lines.append(f"    WebOverlay_Swap32({symbol}, sizeof({symbol}));")
-                elif kind == "vtx":
-                    loader_lines.append(f"    WebOverlay_SwapVtx({symbol}, sizeof({symbol}));")
+
+            header_symbol = str(header_item["symbol"])
+            header_offset = int(header_item["offset"])
+            children = children_by_collision.get(collision_name, {})
+            surface_count_var = f"web_{header_symbol}_surface_count"
+            loader_lines.append(f"    size_t {surface_count_var} = 0U;")
+            loader_lines += [
+                f"    if (sizeof({header_symbol}) != 0x2CU || overlaySize < 0x{header_offset + 0x2C:X}U) return -12;",
+                f"    memcpy(&{header_symbol}, overlayData + 0x{header_offset:X}U, 0x2CU);",
+                f"    WebOverlay_Swap16(&{header_symbol}, 0x10U);",
+                f"    WebOverlay_Swap16((u8*)&{header_symbol} + 0x14U, 2U);",
+                f"    WebOverlay_Swap16((u8*)&{header_symbol} + 0x24U, 2U);",
+                f"    {header_symbol}.vtxList = NULL;",
+                f"    {header_symbol}.polyList = NULL;",
+                f"    {header_symbol}.surfaceTypeList = NULL;",
+                f"    {header_symbol}.bgCamList = NULL;",
+                f"    {header_symbol}.waterBoxes = NULL;",
+            ]
+
+            def emit_collision_array(
+                child_kind: str,
+                field_name: str,
+                pointer_offset: int,
+                c_type: str,
+                element_size: int,
+                count_lines: list[str],
+                swap_kind: str,
+                error_id: int,
+                count_result_var: str | None = None,
+            ) -> None:
+                item = children.get(child_kind)
+                address_expr = (
+                    f"WebOverlay_ReadBE32(overlayData + 0x{header_offset + pointer_offset:X}U)"
+                )
+                loader_lines.extend([
+                    "    {",
+                    f"        u32 address = {address_expr};",
+                    "        size_t count = 0U;",
+                ])
+                loader_lines.extend(f"        {line}" for line in count_lines)
+                loader_lines.extend([
+                    "        size_t bytes = count * " + f"{element_size}U;",
+                    "        size_t dataOffset = 0U;",
+                    "        if (count == 0U) {",
+                    f"            {header_symbol}.{field_name} = NULL;",
+                    "        } else {",
+                    f"            if (address == 0U || address < 0x{overlay_vram_start:X}U) return -{error_id};",
+                    f"            dataOffset = (size_t)(address - 0x{overlay_vram_start:X}U);",
+                    f"            if (dataOffset > overlaySize || bytes > overlaySize - dataOffset) return -{error_id + 1};",
+                ])
+                if item is None:
+                    loader_lines.extend([
+                        f"            return -{error_id + 2};",
+                    ])
+                else:
+                    symbol = str(item["symbol"])
+                    if bool(item.get("dynamic", False)):
+                        loader_lines.append(
+                            f"            {symbol} = ({c_type}*)malloc(bytes); if ({symbol} == NULL) return -{error_id + 2};"
+                        )
+                    else:
+                        loader_lines.append(
+                            f"            if (bytes > sizeof({symbol})) return -{error_id + 2};"
+                        )
+                    loader_lines.append(
+                        f"            memcpy({symbol}, overlayData + dataOffset, bytes);"
+                    )
+                    if swap_kind == "swap16":
+                        loader_lines.append(f"            WebOverlay_Swap16({symbol}, bytes);")
+                    elif swap_kind == "swap32":
+                        loader_lines.append(f"            WebOverlay_Swap32({symbol}, bytes);")
+                    elif swap_kind == "water":
+                        loader_lines.extend([
+                            f"            for (size_t i = 0; i < count; i++) {{",
+                            f"                WebOverlay_Swap16((u8*)&{symbol}[i], 10U);",
+                            f"                WebOverlay_Swap32((u8*)&{symbol}[i] + 12U, 4U);",
+                            "            }",
+                        ])
+                    loader_lines.append(
+                        f"            {header_symbol}.{field_name} = ({c_type}*){symbol};"
+                    )
+                    if count_result_var:
+                        loader_lines.append(f"            {count_result_var} = count;")
+                loader_lines.extend([
+                    "        }",
+                    "    }",
+                ])
+
+            # Load vertices and polygons first: surface and camera table lengths
+            # are derived from the actual indices stored in these ROM structures.
+            emit_collision_array(
+                "collision_vtx", "vtxList", 0x10, "Vec3s", 6,
+                [f"count = {header_symbol}.numVertices;"], "swap16", 20
+            )
+            poly_item = children.get("collision_poly")
+            poly_symbol = str(poly_item["symbol"]) if poly_item is not None else "NULL"
+            emit_collision_array(
+                "collision_poly", "polyList", 0x18, "CollisionPoly", 0x10,
+                [f"count = {header_symbol}.numPolygons;"], "swap16", 24
+            )
+
+            # SurfaceType entries are addressed by CollisionPoly.type, so their
+            # exact count is one greater than the largest referenced type index.
+            surface_count_lines = [
+                "count = 0U;",
+            ]
+            if poly_item is not None:
+                surface_count_lines.extend([
+                    f"for (size_t i = 0; i < {header_symbol}.numPolygons; i++) {{",
+                    f"    size_t typeIndex = (size_t){poly_symbol}[i].type;",
+                    "    if (typeIndex + 1U > count) count = typeIndex + 1U;",
+                    "}",
+                ])
+            emit_collision_array(
+                "collision_surface", "surfaceTypeList", 0x1C, "SurfaceType", 8,
+                surface_count_lines, "swap32", 28, surface_count_var
+            )
+
+            water_item = children.get("collision_water")
+            water_symbol = str(water_item["symbol"]) if water_item is not None else "NULL"
+            emit_collision_array(
+                "collision_water", "waterBoxes", 0x28, "WaterBox", 0x10,
+                [f"count = {header_symbol}.numWaterBoxes;"], "water", 32
+            )
+
+            # The camera index is an unsigned 8-bit field in both SurfaceType
+            # and WaterBox data. The ROM itself determines the table length.
+            bgcam_item = children.get("collision_bgcam")
+            if bgcam_item is None:
+                loader_lines.extend([
+                    "    {",
+                    f"        u32 address = WebOverlay_ReadBE32(overlayData + 0x{header_offset + 0x20:X}U);",
+                    f"        if (address != 0U && ({surface_count_var} != 0U || {header_symbol}.numWaterBoxes != 0U)) return -36;",
+                    f"        {header_symbol}.bgCamList = NULL;",
+                    "    }",
+                ])
+            else:
+                bgcam_symbol = str(bgcam_item["symbol"])
+                bgcam_dynamic = bool(bgcam_item.get("dynamic", False))
+                loader_lines.extend([
+                    "    {",
+                    f"        u32 address = WebOverlay_ReadBE32(overlayData + 0x{header_offset + 0x20:X}U);",
+                    "        size_t count = 0U;",
+                    f"        for (size_t i = 0; i < {surface_count_var}; i++) {{",
+                    f"            size_t index = (size_t)({str(children['collision_surface']['symbol']) if 'collision_surface' in children else '0'}[i].data[0] & 0xFFU);",
+                    "            if (index + 1U > count) count = index + 1U;",
+                    "        }" if "collision_surface" in children else "        /* No surface table was supplied by this overlay. */",
+                    f"        for (size_t i = 0; i < {header_symbol}.numWaterBoxes; i++) {{",
+                    f"            size_t index = (size_t)({water_symbol}[i].properties & 0xFFU);",
+                    "            if (index + 1U > count) count = index + 1U;",
+                    "        }" if water_item is not None else "        /* No water-box table was supplied by this overlay. */",
+                    f"        if (count > {MAX_BG_CAM_INFOS}U) return -37;",
+                    "        if (address == 0U || count == 0U) {",
+                    f"            {header_symbol}.bgCamList = NULL;",
+                    "        } else {",
+                    f"            if (address < 0x{overlay_vram_start:X}U) return -38;",
+                    f"            size_t dataOffset = (size_t)(address - 0x{overlay_vram_start:X}U);",
+                    "            size_t bytes = count * 8U;",
+                    "            if (dataOffset > overlaySize || bytes > overlaySize - dataOffset) return -39;",
+                ])
+                if bgcam_dynamic:
+                    loader_lines.append(
+                        f"            {bgcam_symbol} = (BgCamInfo*)malloc(bytes); if ({bgcam_symbol} == NULL) return -40;"
+                    )
+                else:
+                    loader_lines.append(
+                        f"            if (bytes > sizeof({bgcam_symbol})) return -40;"
+                    )
+                loader_lines.extend([
+                    f"            for (size_t i = 0; i < count; i++) {{",
+                    "                const u8* raw = overlayData + dataOffset + i * 8U;",
+                    "                u16 setting = WebOverlay_ReadBE16(raw);",
+                    "                s16 dataCount = (s16)WebOverlay_ReadBE16(raw + 2U);",
+                    "                u32 dataAddress = WebOverlay_ReadBE32(raw + 4U);",
+                    f"                {bgcam_symbol}[i].setting = setting;",
+                    f"                {bgcam_symbol}[i].count = dataCount;",
+                    "                if (dataAddress == 0U) {",
+                    f"                    {bgcam_symbol}[i].bgCamFuncData = NULL;",
+                    "                } else {",
+                    "                    size_t dataSize;",
+                    "                    size_t cameraOffset;",
+                    "                    void* cameraData;",
+                    "                    if (setting == 0x1EU) {",
+                    "                        if (dataCount <= 0) return -41;",
+                    "                        dataSize = (size_t)dataCount * 6U;",
+                    "                    } else {",
+                    "                        dataSize = 0x12U;",
+                    "                    }",
+                    f"                    if (dataAddress < 0x{overlay_vram_start:X}U) return -42;",
+                    f"                    cameraOffset = (size_t)(dataAddress - 0x{overlay_vram_start:X}U);",
+                    "                    if (cameraOffset > overlaySize || dataSize > overlaySize - cameraOffset) return -43;",
+                    "                    cameraData = malloc(dataSize); if (cameraData == NULL) return -44;",
+                    "                    memcpy(cameraData, overlayData + cameraOffset, dataSize);",
+                    "                    WebOverlay_Swap16(cameraData, dataSize);",
+                    f"                    {bgcam_symbol}[i].bgCamFuncData = (Vec3s*)cameraData;",
+                    "                }",
+                    "            }",
+                    f"            {header_symbol}.bgCamList = (BgCamInfo*){bgcam_symbol};",
+                    "        }",
+                    "    }",
+                ])
+
         loader_lines += [
             "    return 0;",
             "}",
