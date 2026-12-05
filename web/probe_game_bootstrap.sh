@@ -50,6 +50,15 @@ SOURCES=(
   src/buffers/gfxbuffers.c
   src/buffers/zbuffer.c
   src/code/z_skin_matrix.c
+  src/code/gamealloc.c
+  src/code/speed_meter.c
+  src/code/z_viscvg.c
+  src/code/z_viszbuffer.c
+  src/code/z_vismono.c
+  src/code/z_vimode.c
+  src/code/z_rumble.c
+  src/code/sys_rumble.c
+  src/libu64/debug.c
 
   # Static web tables and browser platform adapters
   web/port/z_game_dlftbls_web.c
