@@ -1,21 +1,12 @@
-#include <stddef.h>
-
 #include "ultra64.h"
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
-#define WEB_OS_YIELD() emscripten_sleep(1)
-#else
-#define WEB_OS_YIELD() ((void)0)
-#endif
-
 /*
- * Cooperative browser message queues.
+ * Initial single-threaded browser message queues.
  *
- * Unlike the console implementation, the browser does not switch OSThread
- * contexts here. Blocking waits yield through Asyncify and retry the queue
- * operation after the event loop runs. This is useful for event-driven
- * managers, but is not a replacement for the full libultra thread scheduler.
+ * FIFO, front insertion and nonblocking full/empty results are implemented.
+ * A blocking send/receive is deliberately rejected until the OSThread fiber
+ * scheduler is integrated; spinning or sleeping inside the browser event loop
+ * would deadlock or lose the caller's continuation.
  */
 
 void osCreateMesgQueue(OSMesgQueue* mq, OSMesg* msg, s32 count) {
@@ -35,16 +26,9 @@ s32 osSendMesg(OSMesgQueue* mq, OSMesg msg, s32 flag) {
     if (mq == NULL || mq->msg == NULL || mq->msgCount <= 0) {
         return -1;
     }
-
-    while (mq->validCount >= mq->msgCount) {
-        if (flag != OS_MESG_BLOCK) {
-            return -1;
-        }
-#ifdef __EMSCRIPTEN__
-        WEB_OS_YIELD();
-#else
+    if (mq->validCount >= mq->msgCount) {
+        (void)flag;
         return -1;
-#endif
     }
 
     mq->msg[(mq->first + mq->validCount) % mq->msgCount] = msg;
@@ -56,16 +40,9 @@ s32 osRecvMesg(OSMesgQueue* mq, OSMesg* msg, s32 flag) {
     if (mq == NULL || mq->msg == NULL || mq->msgCount <= 0) {
         return -1;
     }
-
-    while (mq->validCount <= 0) {
-        if (flag != OS_MESG_BLOCK) {
-            return -1;
-        }
-#ifdef __EMSCRIPTEN__
-        WEB_OS_YIELD();
-#else
+    if (mq->validCount <= 0) {
+        (void)flag;
         return -1;
-#endif
     }
 
     if (msg != NULL) {
@@ -81,16 +58,9 @@ s32 osJamMesg(OSMesgQueue* mq, OSMesg msg, s32 flag) {
     if (mq == NULL || mq->msg == NULL || mq->msgCount <= 0) {
         return -1;
     }
-
-    while (mq->validCount >= mq->msgCount) {
-        if (flag != OS_MESG_BLOCK) {
-            return -1;
-        }
-#ifdef __EMSCRIPTEN__
-        WEB_OS_YIELD();
-#else
+    if (mq->validCount >= mq->msgCount) {
+        (void)flag;
         return -1;
-#endif
     }
 
     mq->first = (mq->first + mq->msgCount - 1) % mq->msgCount;

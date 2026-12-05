@@ -166,24 +166,16 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebQueue_Receive(0), 0, "receive remaining message");
     assert.equal(Module._WebQueue_LastReceived(), 0x22, "remaining FIFO message");
 
-    // A blocking receive yields through Asyncify and resumes after the event
-    // loop posts a message.
-    Module._WebQueue_Init();
-    const blockedReceive = Module._WebQueue_BlockingReceive();
-    setTimeout(() => Module._WebQueue_Send(0x55, 0), 10);
-    assert.equal(await blockedReceive, 0, "blocking receive resumes");
-    assert.equal(Module._WebQueue_LastReceived(), 0x55, "blocking receive value");
+    // Native-style cooperative fibers use independent C stacks. Their
+    // execution order proves that each suspended call stack resumes correctly.
+    assert.equal(Module._WebFiber_Run(), 4, "two fibers each yield and resume once");
+    assert.equal(
+        [0,1,2,3].map(i => String.fromCharCode(Module._WebFiber_LogByte(i))).join(""),
+        "ABCD",
+        "fiber switch/resume order"
+    );
 
-    // A full blocking send resumes after another callback consumes a slot.
-    Module._WebQueue_Init();
-    assert.equal(Module._WebQueue_Send(0x61, 0), 0, "fill queue slot one");
-    assert.equal(Module._WebQueue_Send(0x62, 0), 0, "fill queue slot two");
-    const blockedSend = Module._WebQueue_BlockingSend(0x63);
-    setTimeout(() => Module._WebQueue_Receive(0), 10);
-    assert.equal(await blockedSend, 0, "blocking send resumes");
-    assert.equal(Module._WebQueue_Count(), 2, "blocking send fills released slot");
-
-    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, and Asyncify message queues");
+    console.log("PASS: input, original math/matrices, F3DEX2, ROM/DMA, nonblocking queues and Emscripten fibers");
 })().catch((error) => {
     console.error(error);
     process.exitCode = 1;
