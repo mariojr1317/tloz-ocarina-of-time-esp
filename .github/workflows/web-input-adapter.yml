@@ -36,7 +36,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Compilar y probar entrada, matrices, RSP y OSThread en WASM
+    name: Compilar y probar entrada, matrices, iluminacion RSP y OSThread en WASM
     runs-on: ubuntu-latest
     steps:
       - name: Obtener codigo fuente
