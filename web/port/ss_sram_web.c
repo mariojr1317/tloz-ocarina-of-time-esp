@@ -79,7 +79,8 @@ static s32 sWebSramLastError;
 
 static void WebSram_EnsureLoaded(void) {
     if (!sWebSramLoaded) {
-        sWebSramLastError = WebSram_LoadFromStorage(sWebSram, sizeof(sWebSram));
+        s32 loadStatus = WebSram_LoadFromStorage(sWebSram, sizeof(sWebSram));
+        sWebSramLastError = (loadStatus < 0) ? loadStatus : 0;
         sWebSramLoaded = true;
     }
 }
