@@ -69,6 +69,7 @@ SOURCES=(
   src/libu64/padsetup.c
   web/port/sys_cfb_web.c
   web/port/audio_mgr_web.c
+  web/port/ss_sram_web.c
   web/port/fault_web.c
   web/port/dma_mgr_web.c
   web/port/rom_web.c
