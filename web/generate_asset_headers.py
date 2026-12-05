@@ -156,9 +156,14 @@ def main() -> int:
                         ]
                         limbs.sort(key=lambda candidate: candidate.range_start)
                         if not limbs:
-                            raise RuntimeError(
-                                f"Cannot find XML limb declarations for {resource.name} in {header_path}"
-                            ) from exc
+                            # Some XML descriptors reference a skeleton whose
+                            # limb records are intentionally not described.
+                            # Emit only the real external struct declaration;
+                            # do not invent enum values or limb ordering.
+                            header.write(
+                                f"extern {resource.get_c_declaration_base()};\\n"
+                            )
+                            continue
 
                         resource.limbs_array_resource = SimpleNamespace(limbs=limbs)
                         try:
