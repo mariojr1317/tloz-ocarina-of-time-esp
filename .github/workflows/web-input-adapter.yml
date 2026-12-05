@@ -1,0 +1,61 @@
+name: Web Port Input Adapter
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "include/padmgr.h"
+      - "include/libu64/pad.h"
+      - "src/libu64/pad.c"
+      - "web/port/**"
+      - "web/input-test/**"
+      - ".github/workflows/web-input-adapter.yml"
+  pull_request:
+    paths:
+      - "include/padmgr.h"
+      - "include/libu64/pad.h"
+      - "src/libu64/pad.c"
+      - "web/port/**"
+      - "web/input-test/**"
+      - ".github/workflows/web-input-adapter.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Compilar y probar adaptador de mando WASM
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obtener codigo fuente
+        uses: actions/checkout@v4
+
+      - name: Instalar Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.64
+
+      - name: Compilar el adaptador junto al PadUtils original
+        run: |
+          emcc src/libu64/pad.c web/port/padmgr_web.c web/input-test/pad_smoke.c \
+            -Iinclude -I. \
+            -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
+            -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0 \
+            -std=gnu11 -O2 -fno-strict-aliasing \
+            -sNO_ENTRY=1 -sENVIRONMENT=web,node -sALLOW_MEMORY_GROWTH=1 \
+            -o web/input-test/pad-smoke.js
+
+      - name: Probar comportamiento de botones y stick
+        working-directory: web/input-test
+        run: node smoke_test.cjs
+
+      - name: Subir pagina y modulo de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-input-adapter-test
+          path: |
+            web/input-test/input-test.html
+            web/input-test/pad-smoke.js
+            web/input-test/pad-smoke.wasm

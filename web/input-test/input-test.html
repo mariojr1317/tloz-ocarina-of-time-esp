@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba de entrada del port web</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+body { max-width: 850px; margin: 2rem auto; padding: 0 1rem; background: #10131b; color: #edf0f7; }
+h1 { font-size: 1.5rem; }
+.notice { padding: 1rem; border: 1px solid #8a7135; background: #302812; border-radius: .7rem; }
+main { display: grid; grid-template-columns: repeat(auto-fit,minmax(230px,1fr)); gap: 1rem; margin-top: 1rem; }
+section { padding: 1rem; border: 1px solid #394255; border-radius: .7rem; background: #1a2030; }
+.pad { display: grid; grid-template-columns: repeat(4,1fr); gap: .45rem; }
+.key { padding: .65rem .25rem; text-align: center; border-radius: .45rem; background: #30394d; border: 1px solid #52607a; }
+.key.on { background: #246a56; border-color: #4cc99b; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+small { color: #aeb8ca; }
+</style>
+</head>
+<body>
+<h1>Adaptador de mandos para navegador</h1>
+<p class="notice"><strong>Prueba técnica, no es el juego.</strong> Esta página verifica la conversión de teclado/Gamepad a las estructuras reales Input/PadMgr de la decompilación.</p>
+<main>
+<section>
+<h2>Botones N64</h2>
+<div id="buttons" class="pad">
+  <span class="key" data-bit="32768">A · X</span>
+  <span class="key" data-bit="16384">B · C</span>
+  <span class="key" data-bit="8192">Z · Z</span>
+  <span class="key" data-bit="4096">START · Enter</span>
+  <span class="key" data-bit="2048">↑</span>
+  <span class="key" data-bit="1024">↓</span>
+  <span class="key" data-bit="512">←</span>
+  <span class="key" data-bit="256">→</span>
+  <span class="key" data-bit="32">L · Q</span>
+  <span class="key" data-bit="16">R · E</span>
+  <span class="key" data-bit="8">C↑ · I</span>
+  <span class="key" data-bit="4">C↓ · K</span>
+  <span class="key" data-bit="2">C← · J</span>
+  <span class="key" data-bit="1">C→ · L</span>
+</div>
+<p><small>Teclado: WASD = stick, flechas = cruceta, X/C/Z, Enter, Q/E e I/K/J/L.</small></p>
+</section>
+<section>
+<h2>Estado del mando</h2>
+<pre id="state">Cargando módulo WASM…</pre>
+<p id="gamepad">Gamepad: esperando conexión</p>
+</section>
+</main>
+<script src="./pad-smoke.js"></script>
+<script>
+const BUTTONS = {
+  KeyX: 0x8000, KeyC: 0x4000, KeyZ: 0x2000, Enter: 0x1000,
+  ArrowUp: 0x0800, ArrowDown: 0x0400, ArrowLeft: 0x0200, ArrowRight: 0x0100,
+  KeyQ: 0x0020, KeyE: 0x0010, KeyI: 0x0008, KeyK: 0x0004, KeyJ: 0x0002, KeyL: 0x0001
+};
+const held = new Set();
+const stateNode = document.getElementById("state");
+const gamepadNode = document.getElementById("gamepad");
+let ModuleRef = null;
+let last = { buttons: 0, x: 0, y: 0 };
+
+window.addEventListener("keydown", (event) => {
+  if (event.code in BUTTONS || ["KeyW","KeyA","KeyS","KeyD"].includes(event.code)) event.preventDefault();
+  held.add(event.code);
+});
+window.addEventListener("keyup", (event) => held.delete(event.code));
+window.addEventListener("blur", () => held.clear());
+
+function axis(value) {
+  const deadzone = 0.14;
+  if (Math.abs(value) < deadzone) return 0;
+  const scaled = Math.sign(value) * (Math.abs(value) - deadzone) / (1 - deadzone);
+  return Math.round(scaled * 80);
+}
+function keyboardState() {
+  let buttons = 0;
+  for (const [code, bit] of Object.entries(BUTTONS)) if (held.has(code)) buttons |= bit;
+  const x = (held.has("KeyD") ? 80 : 0) - (held.has("KeyA") ? 80 : 0);
+  const y = (held.has("KeyW") ? 80 : 0) - (held.has("KeyS") ? 80 : 0);
+  return { buttons, x, y };
+}
+function readGamepad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const pad = Array.from(pads).find(Boolean);
+  if (!pad) return null;
+  let buttons = 0;
+  const map = [
+    [0,0x8000],[1,0x4000],[6,0x2000],[9,0x1000],
+    [12,0x0800],[13,0x0400],[14,0x0200],[15,0x0100],
+    [4,0x0020],[5,0x0010]
+  ];
+  for (const [index, bit] of map) {
+    if (pad.buttons[index] && pad.buttons[index].pressed) buttons |= bit;
+  }
+  const rx = pad.axes[2] || 0;
+  const ry = pad.axes[3] || 0;
+  if (ry < -0.55) buttons |= 0x0008;
+  if (ry > 0.55) buttons |= 0x0004;
+  if (rx < -0.55) buttons |= 0x0002;
+  if (rx > 0.55) buttons |= 0x0001;
+  return {
+    buttons,
+    x: axis(pad.axes[0] || 0),
+    y: axis(-(pad.axes[1] || 0)),
+    id: pad.id
+  };
+}
+function update() {
+  if (!ModuleRef) return requestAnimationFrame(update);
+  const keyboard = keyboardState();
+  const pad = readGamepad();
+  const input = {
+    buttons: keyboard.buttons | (pad ? pad.buttons : 0),
+    x: Math.max(-80, Math.min(80, keyboard.x + (pad ? pad.x : 0))),
+    y: Math.max(-80, Math.min(80, keyboard.y + (pad ? pad.y : 0)))
+  };
+  ModuleRef._WebPadMgr_SetController(0, input.buttons, input.x, input.y);
+  ModuleRef._PadSmoke_Poll();
+  const current = ModuleRef._PadSmoke_CurrentButtons();
+  const pressed = ModuleRef._PadSmoke_PressedButtons();
+  const released = ModuleRef._PadSmoke_ReleasedButtons();
+  const x = ModuleRef._PadSmoke_StickX();
+  const y = ModuleRef._PadSmoke_StickY();
+  const relX = ModuleRef._PadSmoke_RelX();
+  const relY = ModuleRef._PadSmoke_RelY();
+
+  document.querySelectorAll(".key").forEach((node) => {
+    const bit = Number(node.dataset.bit);
+    node.classList.toggle("on", (current & bit) !== 0);
+  });
+  stateNode.textContent =
+    "Botones actuales: 0x" + current.toString(16).padStart(4,"0") +
+    "\nPulsados este frame: 0x" + pressed.toString(16).padStart(4,"0") +
+    "\nSoltados este frame: 0x" + released.toString(16).padStart(4,"0") +
+    "\nStick: X " + x + " / Y " + y +
+    "\nStick con deadzone: X " + relX + " / Y " + relY;
+  gamepadNode.textContent = pad ? "Gamepad: " + pad.id : "Gamepad: no conectado";
+  requestAnimationFrame(update);
+}
+createPadModule().then((module) => {
+  ModuleRef = module;
+  ModuleRef._PadSmoke_Init();
+  requestAnimationFrame(update);
+}).catch((error) => {
+  stateNode.textContent = "Error al iniciar WASM: " + error;
+});
+</script>
+</body>
+</html>
