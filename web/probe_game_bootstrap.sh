@@ -109,9 +109,9 @@ SOURCES=(
   web/port/padmgr_web.c
   web/port/web_game_entry.c
 )
-# Compile every original actor/effect implementation too. The web actor table
-# references their real profile records; omitting them leaves hundreds of
-# unresolved symbols and cannot produce a complete game.
+# Compile every original overlay implementation (actors, effects, misc and
+# gamestates). The web overlay tables reference the real profile records;
+# omitting them leaves missing game logic and unresolved profile symbols.
 declare -A SOURCE_SEEN=()
 for source in "${SOURCES[@]}"; do
   SOURCE_SEEN["$source"]=1
@@ -122,7 +122,7 @@ while IFS= read -r source; do
     SOURCES+=("$source")
     SOURCE_SEEN["$source"]=1
   fi
-done < <(find src/overlays/actors src/overlays/effects -type f -name '*.c' | sort)
+done < <(find src/overlays -type f -name '*.c' | sort)
 
 # Add the remaining original game-core units, excluding only files replaced by
 # browser platform adapters or tables already supplied by the web target.
