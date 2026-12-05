@@ -7,4 +7,8 @@
 #define bzero(destination, length) memset((destination), 0, (length))
 #endif
 
+#ifndef bcopy
+#define bcopy(source, destination, length) memmove((destination), (source), (length))
+#endif
+
 #endif
