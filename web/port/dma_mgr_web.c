@@ -2,6 +2,9 @@
 #include <stdint.h>
 #include <string.h>
 
+extern void* malloc(size_t size);
+extern void free(void* pointer);
+
 #include "dma.h"
 #include "web/port/rom_web.h"
 
@@ -24,6 +27,7 @@ u32 gDmaMgrVerbose;
 size_t gDmaMgrDmaBuffSize;
 
 static s32 sWebDmaReady;
+static size_t sWebDmaEntryCount;
 
 WEB_DMA_EXPORT s32 WebDmaMgr_IsReady(void) {
     return sWebDmaReady;
@@ -35,6 +39,7 @@ void DmaMgr_Init(void) {
 
     memset(gDmaDataTable, 0, sizeof(gDmaDataTable));
     sWebDmaReady = false;
+    sWebDmaEntryCount = 0;
 
     if (WebRom_FindDmaTable() != 0) {
         return;
@@ -64,7 +69,50 @@ void DmaMgr_Init(void) {
     gDmaDataTable[count].file.vromEnd = 0;
     gDmaDataTable[count].romStart = 0;
     gDmaDataTable[count].romEnd = 0;
+    sWebDmaEntryCount = count;
     sWebDmaReady = true;
+}
+
+/*
+ * Read one complete original overlay image from the user's local ROM.
+ * WebRom_ReadVrom handles both stored and Yaz0-compressed DMADATA entries.
+ * The CSV-to-DMADATA index is generated from the matching baserom version.
+ */
+WEB_DMA_EXPORT void* WebDmaMgr_LoadOverlay(size_t index, size_t* outSize) {
+    uintptr_t vromStart;
+    uintptr_t vromEnd;
+    size_t size;
+    void* buffer;
+
+    if (!sWebDmaReady || outSize == NULL || index >= sWebDmaEntryCount) {
+        return NULL;
+    }
+
+    vromStart = gDmaDataTable[index].file.vromStart;
+    vromEnd = gDmaDataTable[index].file.vromEnd;
+    if (vromEnd <= vromStart) {
+        return NULL;
+    }
+
+    size = (size_t)(vromEnd - vromStart);
+    buffer = malloc(size);
+    if (buffer == NULL) {
+        return NULL;
+    }
+
+    if (DmaMgr_RequestSync(buffer, vromStart, size) != 0) {
+        free(buffer);
+        return NULL;
+    }
+
+    *outSize = size;
+    return buffer;
+}
+
+WEB_DMA_EXPORT void WebDmaMgr_FreeOverlay(void* data) {
+    if (data != NULL) {
+        free(data);
+    }
 }
 
 s32 DmaMgr_DmaRomToRam(uintptr_t rom, void* ram, size_t size) {
