@@ -75,6 +75,12 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRsp_TestEnvironmentColor() >>> 0, 0x0A141EFF, "environment RGBA command");
     assert.equal(Module._WebRsp_TestStateFlags(), 1, "color state flags");
 
+    // The partial F3DEX2 backend now writes untextured RGBA5551 triangles
+    // into a command-selected 16-bit framebuffer.
+    assert.equal(Module._WebRsp_TestRasterRun(), 3, "raster display list emits a triangle");
+    assert.notEqual(Module._WebRsp_TestRasterCenter(), 0, "triangle reaches framebuffer center");
+    assert.equal(Module._WebRsp_TestRasterOutside(), 0, "pixels outside triangle stay untouched");
+
     // The browser ROM bridge accepts .z64, .v64 and .n64 containers and
     // presents every byte to the original DMA path in canonical N64 order.
     Module._WebRom_TestCreateCanonical();
