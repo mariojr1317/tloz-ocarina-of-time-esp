@@ -62,6 +62,18 @@ jobs:
           version: 3.1.64
       - name: Compile startup path
         run: bash web/probe_game_bootstrap.sh
+      - name: Test browser SRAM adapter
+        shell: bash
+        run: |
+          mkdir -p build/web-game-bootstrap-probe/sram-test
+          emcc -std=gnu11 -O0 \
+            -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
+            -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB \
+            -Iinclude -Iinclude/libc -I. -include web/port/web_compat.h \
+            web/port/ss_sram_web.c web/input-test/sram_smoke.c \
+            -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sMODULARIZE=1 -sEXPORT_NAME=createSramSmokeModule \
+            -o build/web-game-bootstrap-probe/sram-test/sram-smoke.js
+          node web/input-test/sram_smoke.cjs ./build/web-game-bootstrap-probe/sram-test/sram-smoke.js
       - name: Audit strict WebAssembly link
         shell: bash
         run: |
