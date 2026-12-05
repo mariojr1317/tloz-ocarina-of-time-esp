@@ -46,6 +46,9 @@ COLLISION_TYPE_SIZES = {
     "WaterBox": 0x10,
 }
 COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
+# BgCam indexes are the low 8 bits of SurfaceType/WaterBox properties.
+# 256 is therefore the exact representable upper bound, not an estimated count.
+MAX_BG_CAM_INFOS = 0x100
 
 TYPE_SIZES = {
     "Gfx": 8,
@@ -189,6 +192,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             continue
 
         appended_assets: list[dict[str, object]] = []
+        declaration_replacements: list[tuple[int, int, str]] = []
         xml_path = root / "assets" / "xml" / "overlays" / f"{include_matches[0].group('overlay')}.xml"
         xml_document = ET.parse(xml_path).getroot()
         file_node = next(
@@ -251,12 +255,33 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                     raise RuntimeError(
                         f"Collision child {resource_name} expected {expected_type}, found {c_type} {symbol}"
                     )
-                try:
-                    count = int(declared_count, 0)
-                except ValueError as exc:
-                    raise RuntimeError(f"Collision child {resource_name} needs a fixed C array length") from exc
-                if count <= 0:
-                    raise RuntimeError(f"Collision child {resource_name} has an invalid array length")
+                if child_suffix == "BgCamList" and declared_count == "":
+                    if c_type != "BgCamInfo":
+                        raise RuntimeError(
+                            f"Variable BgCamList in {source_rel} has unexpected type {c_type}"
+                        )
+                    count = MAX_BG_CAM_INFOS
+                    declaration_text = source_text[declaration.start():declaration.end()]
+                    mutable_declaration = re.sub(r"\\bconst\\s+", "", declaration_text)
+                    fixed_declaration, replacements = re.subn(
+                        r"\\[\\s*\\]", f"[{MAX_BG_CAM_INFOS}]", mutable_declaration, count=1
+                    )
+                    if replacements != 1:
+                        raise RuntimeError(
+                            f"Cannot give {resource_name} the 8-bit-index capacity in {source_rel}"
+                        )
+                    declaration_replacements.append(
+                        (declaration.start(), declaration.end(), fixed_declaration)
+                    )
+                else:
+                    try:
+                        count = int(declared_count, 0)
+                    except ValueError as exc:
+                        raise RuntimeError(
+                            f"Collision child {resource_name} needs a fixed C array length in {source_rel}"
+                        ) from exc
+                    if count <= 0:
+                        raise RuntimeError(f"Collision child {resource_name} has an invalid array length")
                 size = count * COLLISION_TYPE_SIZES[c_type]
                 collision_name = collision.attrib["Name"]
                 collision_offset = int(collision.attrib["Offset"], 0)
@@ -289,7 +314,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             appended_assets.append(
                 {
                     "symbol": symbol,
-                    "offset": offset if kind not in COLLISION_CHILDREN.values() else 0,
+                    "offset": offset if kind not in COLLISION_CHILD_KINDS else 0,
                     "size": size,
                     "kind": kind,
                     "count": count,
@@ -426,6 +451,10 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             "}",
             "",
         ]
+
+        # Apply declaration changes from right to left so source offsets remain valid.
+        for start, end, replacement_text in sorted(declaration_replacements, reverse=True):
+            source_text = source_text[:start] + replacement_text + source_text[end:]
 
         generated_source = source_root / source_rel
         generated_source.parent.mkdir(parents=True, exist_ok=True)
