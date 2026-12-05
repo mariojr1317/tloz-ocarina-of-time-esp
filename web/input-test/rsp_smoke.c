@@ -29,7 +29,9 @@ static Gfx sRootList[] = {
 };
 
 static Mtx sScaleMatrix;
+static Mtx sScaleMatrixHalf;
 static Gfx sMatrixList[4];
+static Gfx sMatrixStackList[7];
 static WebRspVertex sOutput[12];
 static s32 sOutputCount;
 static s32 sUnsupportedCount;
@@ -41,12 +43,31 @@ static void WebRsp_BuildMatrixList(void) {
         { 0.0f, 0.0f, 1.0f / 32768.0f, 0.0f },
         { 0.0f, 0.0f, 0.0f, 1.0f },
     };
+    f32 halfScale[4][4] = {
+        { 1.0f / 2048.0f, 0.0f, 0.0f, 0.0f },
+        { 0.0f, 1.0f / 2048.0f, 0.0f, 0.0f },
+        { 0.0f, 0.0f, 1.0f / 32768.0f, 0.0f },
+        { 0.0f, 0.0f, 0.0f, 1.0f },
+    };
     Gfx* command = sMatrixList;
 
     /* Use the original libultra fixed-point matrix conversion. */
     guMtxF2L(matrix, &sScaleMatrix);
+    guMtxF2L(halfScale, &sScaleMatrixHalf);
     gSPMatrix(command++, &sScaleMatrix, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
     gSPVertex(command++, sTestVertices, 3, 0);
+    gSP1Triangle(command++, 0, 1, 2, 0);
+    gSPEndDisplayList(command++);
+}
+
+static void WebRsp_BuildMatrixStackList(void) {
+    Gfx* command = sMatrixStackList;
+
+    gSPMatrix(command++, &sScaleMatrix, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+    gSPMatrix(command++, &sScaleMatrixHalf, G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_PUSH);
+    gSPVertex(command++, sTestVertices, 3, 0);
+    gSP1Triangle(command++, 0, 1, 2, 0);
+    gSPPopMatrix(command++, G_MTX_MODELVIEW);
     gSP1Triangle(command++, 0, 1, 2, 0);
     gSPEndDisplayList(command++);
 }
@@ -59,6 +80,13 @@ RSP_SMOKE_EXPORT s32 WebRsp_TestRun(void) {
 RSP_SMOKE_EXPORT s32 WebRsp_TestMatrixRun(void) {
     WebRsp_BuildMatrixList();
     sOutputCount = WebRsp_RunDisplayList(sMatrixList, sOutput, 12, &sUnsupportedCount);
+    return sOutputCount;
+}
+
+RSP_SMOKE_EXPORT s32 WebRsp_TestMatrixStackRun(void) {
+    WebRsp_BuildMatrixList();
+    WebRsp_BuildMatrixStackList();
+    sOutputCount = WebRsp_RunDisplayList(sMatrixStackList, sOutput, 12, &sUnsupportedCount);
     return sOutputCount;
 }
 

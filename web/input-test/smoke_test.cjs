@@ -58,6 +58,11 @@ const createModule = require("./pad-smoke.js");
     assert.equal(Module._WebRsp_TestVertexY(2), 800 / 1024, "matrix-transformed Y");
     assert.equal(Module._WebRsp_TestVertexZ, undefined, "smoke export remains scoped");
 
+    assert.equal(Module._WebRsp_TestMatrixStackRun(), 6, "matrix push/pop emits two triangles");
+    assert.equal(Module._WebRsp_TestUnsupportedCount(), 0, "matrix push/pop commands supported");
+    assert.equal(Module._WebRsp_TestVertexX(0), -400 / 1024, "pushed half-scale matrix");
+    assert.equal(Module._WebRsp_TestVertexX(3), -800 / 1024, "pop restores previous matrix");
+
     const outputPtr = Module._WebRsp_TestOutputPtr() >>> 2;
     const firstVertex = Module.HEAPF32.subarray(outputPtr, outputPtr + 7);
     assert.equal(firstVertex[0], -800 / 1024, "WASM output buffer X");
