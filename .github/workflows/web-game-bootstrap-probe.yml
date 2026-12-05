@@ -69,7 +69,7 @@ jobs:
           emcc -std=gnu11 -O0 \
             -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB \
-            -Iinclude -Iinclude/libc -I. -include stdint.h -include web/port/web_compat.h \
+            -Iinclude -I. -include web/port/web_compat.h \
             web/port/ss_sram_web.c web/input-test/sram_smoke.c \
             -sENVIRONMENT=node -sEXIT_RUNTIME=1 -sMODULARIZE=1 -sEXPORT_NAME=createSramSmokeModule \
             -o build/web-game-bootstrap-probe/sram-test/sram-smoke.js
