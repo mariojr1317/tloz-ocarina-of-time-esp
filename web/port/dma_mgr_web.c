@@ -105,15 +105,11 @@ s32 DmaMgr_RequestAsync(DmaRequest* req, void* ram, uintptr_t vrom, size_t size,
     }
 
     if (queue != NULL) {
-        s32 slot;
-
-        if (queue->msg == NULL || queue->msgCount <= 0 || queue->validCount >= queue->msgCount) {
-            return -1;
-        }
-
-        slot = (queue->first + queue->validCount) % queue->msgCount;
-        queue->msg[slot] = msg;
-        queue->validCount++;
+        /*
+         * Use the browser libultra queue implementation so a fiber blocked
+         * in osRecvMesg is made runnable when the DMA finishes.
+         */
+        return osSendMesg(queue, msg, OS_MESG_NOBLOCK);
     }
 
     return 0;
