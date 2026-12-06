@@ -229,7 +229,10 @@ def resource_size(resource: ET.Element, c_type: str, declared_count: str) -> tup
         count = int(resource.attrib["Count"], 0)
         child = next(iter(list(resource)), None)
         child_type = child.tag if child is not None else c_type
-        if child_type != c_type:
+        # Scalar is the XML descriptor's generic numeric element. The C
+        # declaration remains authoritative for element width and byte order;
+        # e.g. scalar data may legitimately be exposed as an s16 array.
+        if child_type not in (c_type, "Scalar"):
             raise RuntimeError(
                 f"Array {resource.attrib['Name']} uses XML element {child_type} but C type {c_type}"
             )
