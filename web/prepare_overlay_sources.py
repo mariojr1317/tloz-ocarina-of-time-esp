@@ -420,7 +420,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                 stub_path.parent.mkdir(parents=True, exist_ok=True)
                 unsized = (declaration is not None and declaration.group("count").strip() == "")
                 if kind == "collision_header":
-                    stub_path.write_text("{0},\\n", encoding="utf-8")
+                    stub_path.write_text("{0},\n", encoding="utf-8")
                 else:
                     stub_path.write_text(make_placeholder(c_type, count, unsized), encoding="utf-8")
 
@@ -748,7 +748,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
 
         generated_source = source_root / source_rel
         generated_source.parent.mkdir(parents=True, exist_ok=True)
-        generated_source.write_text(source_text + "\n" + "\n".join(loader_lines), encoding="utf-8")
+        generated_source.write_text("#include <stdlib.h>\\n" + source_text + "\n" + "\n".join(loader_lines), encoding="utf-8")
         prepared_sources.append(source_rel)
         loaders.append((function, index, appended_assets))
 
