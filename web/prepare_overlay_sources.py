@@ -748,7 +748,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
 
         generated_source = source_root / source_rel
         generated_source.parent.mkdir(parents=True, exist_ok=True)
-        generated_source.write_text("#include <stdlib.h>\\n" + source_text + "\n" + "\n".join(loader_lines), encoding="utf-8")
+        generated_source.write_text("#include <stdlib.h>\n" + source_text + "\n" + "\n".join(loader_lines), encoding="utf-8")
         prepared_sources.append(source_rel)
         loaders.append((function, index, appended_assets))
 
