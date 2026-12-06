@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 
 INCLUDE_RE = re.compile(
-    r'^\s*#include\s+"(?P<path>assets/overlays/(?P<overlay>[^/]+)/(?P<file>[^"]+)\.inc\.c)"',
+    r'^\s*#include\s+"(?P<path>assets/overlays/(?P<overlay>[^/]+)/(?P<file>[^"]+?)(?P<suffix>\.inc\.c|\.c))"',
     re.MULTILINE,
 )
 DECL_RE = re.compile(
@@ -268,6 +268,111 @@ def make_placeholder(c_type: str, count: int, is_unsized: bool) -> str:
     return "0,\n"
 
 
+def build_full_overlay_asset_stub(
+    output: Path, include_path: str, xml_path: Path, overlay: str
+) -> list[dict[str, object]]:
+    """Create definitions and ROM-loader metadata for a generated overlay .c include.
+
+    CI has no baserom from which to extract the generated .c file. This temporary
+    include defines correctly typed storage; the appended loader fills it from
+    the user's own ROM at runtime.
+    """
+    if not xml_path.is_file():
+        raise RuntimeError(f"Missing original XML descriptor for {overlay}: {xml_path}")
+    document = ET.parse(xml_path).getroot()
+    file_node = next(
+        (node for node in document.iter("File") if node.attrib.get("Name") == overlay),
+        None,
+    )
+    if file_node is None:
+        raise RuntimeError(f"{xml_path} has no File Name={overlay}")
+
+    resources = [
+        node for node in list(file_node)
+        if node.tag in {"Texture", "Array", "DList", "Mtx"}
+    ]
+    if not resources:
+        raise RuntimeError(f"{xml_path} contains no supported resources for {overlay}")
+
+    definitions = ['#include "ultra64.h"', ""]
+    appended_assets: list[dict[str, object]] = []
+    seen_symbols: set[str] = set()
+
+    for resource in resources:
+        name = resource.attrib.get("Name", "")
+        if not name or name in seen_symbols:
+            raise RuntimeError(f"Missing or duplicate resource symbol {name!r} in {xml_path}")
+        seen_symbols.add(name)
+        offset = int(resource.attrib["Offset"], 0)
+        dynamic = False
+
+        if resource.tag == "Texture":
+            width = int(resource.attrib["Width"], 0)
+            height = int(resource.attrib["Height"], 0)
+            bits_match = re.search(r"(\d+)$", resource.attrib["Format"])
+            if bits_match is None:
+                raise RuntimeError(f"Unknown texture format {resource.attrib['Format']} for {name}")
+            total_bits = width * height * int(bits_match.group(1))
+            if total_bits % 8:
+                raise RuntimeError(f"Unaligned texture size for {name}")
+            size = total_bits // 8
+            if offset % 8 == 0 and size % 8 == 0:
+                c_type = "u64"
+            elif offset % 4 == 0 and size % 4 == 0:
+                c_type = "u32"
+            else:
+                raise RuntimeError(f"Texture {name} has unsupported alignment/size ({offset:#x}, {size:#x})")
+            count = size // TYPE_SIZES[c_type]
+            kind = "bytes"
+            definitions.append(f"{c_type} {name}[{count}];")
+
+        elif resource.tag == "Array":
+            count = int(resource.attrib["Count"], 0)
+            child = next(iter(list(resource)), None)
+            if child is None:
+                raise RuntimeError(f"Array {name} has no element descriptor")
+            if child.tag == "Vtx":
+                c_type, element_size, kind = "Vtx", 16, "vtx"
+            elif child.tag == "Vector" and child.attrib.get("Type") == "s16" and int(child.attrib.get("Dimensions", "0")) == 3:
+                c_type, element_size, kind = "Vec3s", 6, "swap16"
+            elif child.tag == "Scalar":
+                c_type = child.attrib.get("Type", "")
+                element_size = TYPE_SIZES.get(c_type, 0)
+                kind = "swap16" if element_size == 2 else "swap32" if element_size == 4 else "bytes"
+            else:
+                raise RuntimeError(f"Unsupported array element {child.tag} for {name}")
+            if element_size <= 0 or count <= 0:
+                raise RuntimeError(f"Invalid array descriptor for {name}")
+            size = count * element_size
+            definitions.append(f"{c_type} {name}[{count}];")
+
+        elif resource.tag == "DList":
+            c_type, count, size, kind = "Gfx", 0, 0, "dlist_dynamic"
+            dynamic = True
+            definitions.append(f"Gfx* {name};")
+
+        else:
+            c_type, count, size, kind = "Mtx", 1, TYPE_SIZES["Mtx"], "swap16"
+            definitions.append(f"Mtx {name};")
+
+        appended_assets.append({
+            "symbol": name,
+            "offset": offset,
+            "size": size,
+            "kind": kind,
+            "count": count,
+            "dynamic": dynamic,
+            "collision_name": "",
+            "collision_offset": 0,
+            "field_offset": 0,
+        })
+
+    stub_path = output / "asset_stubs" / include_path
+    stub_path.parent.mkdir(parents=True, exist_ok=True)
+    stub_path.write_text("\n".join(definitions) + "\n", encoding="utf-8")
+    return appended_assets
+
+
 def function_name(source_path: str) -> str:
     return "WebAssets_Load_" + re.sub(r"[^A-Za-z0-9_]", "_", source_path)
 
@@ -312,7 +417,13 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             dynamic = False
             overlay = include_match.group("overlay")
             include_path = include_match.group("path")
-            include_file = include_match.group("file") + ".inc.c"
+            include_file = include_match.group("file") + include_match.group("suffix")
+            if include_match.group("suffix") == ".c":
+                appended_assets.extend(
+                    build_full_overlay_asset_stub(output, include_path, xml_path, overlay)
+                )
+                continue
+
             resource_name = include_file.removesuffix(".inc.c").split(".", 1)[0]
             resource = find_resource(xml_path, overlay, resource_name)
             prefix = source_text[: include_match.start()]
