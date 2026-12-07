@@ -315,9 +315,15 @@ def build_full_overlay_asset_stub(
     if file_node is None:
         raise RuntimeError(f"{xml_path} has no File Name={overlay}")
 
+    curve_limb_nodes = [
+        node for node in list(file_node)
+        if node.tag == "Limb" and node.attrib.get("LimbType") == "Curve"
+    ]
     resources = [
         node for node in list(file_node)
-        if node.tag in {"Texture", "Array", "DList", "Mtx", "Animation"}
+        if node.tag in {"Texture", "Array", "DList", "Mtx", "Animation", "CurveAnimation"}
+        or (node.tag == "Skeleton" and node.attrib.get("Type") == "Curve")
+        or (node.tag == "Limb" and node.attrib.get("LimbType") == "Curve")
     ]
     if not resources:
         raise RuntimeError(f"{xml_path} contains no supported resources for {overlay}")
@@ -325,6 +331,8 @@ def build_full_overlay_asset_stub(
     definitions = ['#include "ultra64.h"']
     if any(resource.tag == "Animation" for resource in resources):
         definitions.append('#include "animation.h"')
+    if any(resource.tag in {"Skeleton", "CurveAnimation", "Limb"} for resource in resources):
+        definitions.append('#include "curve.h"')
     definitions.append("")
     appended_assets: list[dict[str, object]] = []
     seen_symbols: set[str] = set()
@@ -391,6 +399,21 @@ def build_full_overlay_asset_stub(
         elif resource.tag == "Animation":
             c_type, count, size, kind = "AnimationHeader", 1, 0x10, "animation_header"
             definitions.append(f"AnimationHeader {name};")
+
+        elif resource.tag == "CurveAnimation":
+            c_type, count, size, kind = "CurveAnimationHeader", 1, 0x10, "curve_animation"
+            definitions.append(f"CurveAnimationHeader {name};")
+
+        elif resource.tag == "Skeleton" and resource.attrib.get("Type") == "Curve":
+            c_type, count, size, kind = "CurveSkeletonHeader", 1, 0x8, "curve_skeleton"
+            definitions.append(f"CurveSkeletonHeader {name};")
+            definitions.append(
+                f"static SkelCurveLimb* {name}_WebLimbPointers[{max(1, len(curve_limb_nodes))}];"
+            )
+
+        elif resource.tag == "Limb" and resource.attrib.get("LimbType") == "Curve":
+            c_type, count, size, kind = "SkelCurveLimb", 1, 0xC, "curve_limb"
+            definitions.append(f"SkelCurveLimb {name};")
 
         else:
             raise RuntimeError(f"Unsupported full-overlay resource {resource.tag} for {name}")
@@ -659,6 +682,100 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             symbol = str(item["symbol"])
             offset = int(item["offset"])
             size = int(item["size"])
+            if kind == "curve_animation":
+                loader_lines += [
+                    "    {",
+                    f"        if (overlaySize < 0x{offset + 0x10:X}U) return -24;",
+                    f"        u32 knotAddress = WebOverlay_ReadBE32(overlayData + 0x{offset:X}U);",
+                    f"        u32 interpolationAddress = WebOverlay_ReadBE32(overlayData + 0x{offset + 4:X}U);",
+                    f"        u32 constantAddress = WebOverlay_ReadBE32(overlayData + 0x{offset + 8:X}U);",
+                    f"        if (knotAddress < 0x{overlay_vram_start:X}U || interpolationAddress < 0x{overlay_vram_start:X}U || constantAddress < 0x{overlay_vram_start:X}U) return -25;",
+                    f"        size_t knotOffset = (size_t)(knotAddress - 0x{overlay_vram_start:X}U);",
+                    f"        size_t interpolationOffset = (size_t)(interpolationAddress - 0x{overlay_vram_start:X}U);",
+                    f"        size_t constantOffset = (size_t)(constantAddress - 0x{overlay_vram_start:X}U);",
+                    f"        if (knotOffset >= constantOffset || constantOffset >= interpolationOffset || interpolationOffset >= 0x{offset:X}U) return -26;",
+                    "        size_t knotBytes = constantOffset - knotOffset;",
+                    "        size_t constantBytes = interpolationOffset - constantOffset;",
+                    f"        size_t interpolationBytes = 0x{offset:X}U - interpolationOffset;",
+                    "        if (knotBytes == 0U || constantBytes == 0U || interpolationBytes == 0U || (constantBytes % 2U) != 0U || (interpolationBytes % sizeof(CurveInterpKnot)) != 0U) return -27;",
+                    "        if (knotOffset > overlaySize || knotBytes > overlaySize - knotOffset || constantOffset > overlaySize || constantBytes > overlaySize - constantOffset || interpolationOffset > overlaySize || interpolationBytes > overlaySize - interpolationOffset) return -28;",
+                    "        u8* knotCounts = (u8*)malloc(knotBytes);",
+                    "        s16* constantData = (s16*)malloc(constantBytes);",
+                    "        CurveInterpKnot* interpolationData = (CurveInterpKnot*)malloc(interpolationBytes);",
+                    "        if (knotCounts == NULL || constantData == NULL || interpolationData == NULL) { free(knotCounts); free(constantData); free(interpolationData); return -29; }",
+                    "        memcpy(knotCounts, overlayData + knotOffset, knotBytes);",
+                    "        memcpy(constantData, overlayData + constantOffset, constantBytes);",
+                    "        WebOverlay_Swap16(constantData, constantBytes);",
+                    "        size_t interpolationCount = interpolationBytes / sizeof(CurveInterpKnot);",
+                    "        for (size_t i = 0U; i < interpolationCount; i++) {",
+                    "            const u8* source = overlayData + interpolationOffset + i * sizeof(CurveInterpKnot);",
+                    "            interpolationData[i].flags = WebOverlay_ReadBE16(source);",
+                    "            interpolationData[i].abscissa = (s16)WebOverlay_ReadBE16(source + 2U);",
+                    "            interpolationData[i].leftGradient = (s16)WebOverlay_ReadBE16(source + 4U);",
+                    "            interpolationData[i].rightGradient = (s16)WebOverlay_ReadBE16(source + 6U);",
+                    "            u32 ordinateBits = WebOverlay_ReadBE32(source + 8U);",
+                    "            memcpy(&interpolationData[i].ordinate, &ordinateBits, sizeof(ordinateBits));",
+                    "        }",
+                    f"        {symbol}.knotCounts = knotCounts;",
+                    f"        {symbol}.interpolationData = interpolationData;",
+                    f"        {symbol}.constantData = constantData;",
+                    f"        {symbol}.unk_0C = (s16)WebOverlay_ReadBE16(overlayData + 0x{offset + 12:X}U);",
+                    f"        {symbol}.frameCount = (s16)WebOverlay_ReadBE16(overlayData + 0x{offset + 14:X}U);",
+                    "    }",
+                ]
+                continue
+            if kind == "curve_skeleton":
+                limb_items = [
+                    candidate for candidate in appended_assets
+                    if str(candidate["kind"]) == "curve_limb"
+                ]
+                pointer_array = f"{symbol}_WebLimbPointers"
+                loader_lines += [
+                    "    {",
+                    f"        u32 limbArrayAddress = WebOverlay_ReadBE32(overlayData + 0x{offset:X}U);",
+                    f"        u32 limbCount = overlayData[0x{offset + 4:X}U];",
+                    f"        if (limbCount == 0U || limbCount > {len(limb_items)}U) return -30;",
+                    f"        if (limbArrayAddress < 0x{overlay_vram_start:X}U) return -31;",
+                    f"        size_t limbArrayOffset = (size_t)(limbArrayAddress - 0x{overlay_vram_start:X}U);",
+                    "        if ((limbArrayOffset & 3U) != 0U || limbArrayOffset > overlaySize || limbCount > (overlaySize - limbArrayOffset) / 4U) return -32;",
+                    "        for (size_t i = 0U; i < limbCount; i++) {",
+                    "            u32 limbAddress = WebOverlay_ReadBE32(overlayData + limbArrayOffset + i * 4U);",
+                    "            s32 foundLimb = 0;",
+                    *[
+                        f"            if (limbAddress == 0x{overlay_vram_start + int(candidate['offset']):X}U) {{ {pointer_array}[i] = &{candidate['symbol']}; foundLimb = 1; }}"
+                        for candidate in limb_items
+                    ],
+                    "            if (!foundLimb) return -33;",
+                    "        }",
+                    f"        {symbol}.limbs = {pointer_array};",
+                    f"        {symbol}.limbCount = (u8)limbCount;",
+                    "    }",
+                ]
+                continue
+            if kind == "curve_limb":
+                dlist_items = [
+                    candidate for candidate in appended_assets
+                    if str(candidate["kind"]) in {"dlist_static", "dlist_dynamic"}
+                ]
+                loader_lines += [
+                    "    {",
+                    f"        if (overlaySize < 0x{offset + 0xC:X}U) return -34;",
+                    f"        {symbol}.child = overlayData[0x{offset:X}U];",
+                    f"        {symbol}.sibling = overlayData[0x{offset + 1:X}U];",
+                ]
+                for slot in range(2):
+                    address_name = f"dListAddress{slot}"
+                    loader_lines.append(
+                        f"        u32 {address_name} = WebOverlay_ReadBE32(overlayData + 0x{offset + 4 + slot * 4:X}U);"
+                    )
+                    loader_lines.append(f"        if ({address_name} == 0U) {{ {symbol}.dList[{slot}] = NULL; }}")
+                    for candidate in dlist_items:
+                        loader_lines.append(
+                            f"        else if ({address_name} == 0x{overlay_vram_start + int(candidate['offset']):X}U) {{ {symbol}.dList[{slot}] = {candidate['symbol']}; }}"
+                        )
+                    loader_lines.append(f"        else return -{35 + slot};")
+                loader_lines += ["    }"]
+                continue
             if kind == "animation_header":
                 loader_lines += [
                     "    {",
