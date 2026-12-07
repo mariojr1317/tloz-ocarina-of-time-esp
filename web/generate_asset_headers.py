@@ -175,7 +175,6 @@ def main() -> int:
                             for candidate in file._resources
                             if hasattr(candidate, "enum_member_name_none")
                             and hasattr(candidate, "enum_member_name_max")
-                            and candidate.name.endswith("Skel")
                         ]
                         other_skeleton_prefixes = [
                             candidate.name.removesuffix("Skel")
