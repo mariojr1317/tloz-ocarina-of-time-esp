@@ -75,7 +75,7 @@ jobs:
         run: |
           mkdir -p build/web-game-bootstrap-probe/sram-test
           emcc -std=gnu11 -O0 \
-            -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
+            -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 \
             -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB \
             -Iinclude -I. -include web/port/web_compat.h \
             web/port/ss_sram_web.c web/input-test/sram_smoke.c \
@@ -97,7 +97,7 @@ jobs:
             -sMODULARIZE=1 -sEXPORT_NAME=createOotWebAuditModule \
             -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=33554432 \
             -sERROR_ON_UNDEFINED_SYMBOLS=1 \
-            -sEXPORTED_FUNCTIONS='["_WebGame_Start","_WebGame_Frame","_WebGame_GetFrameBuffer","_WebGame_IsStarted","_WebGame_LastStartupError","_WebRom_Load","_WebRom_Unload","_WebRom_GetSize","_WebRom_Read","_WebRom_FindDmaTable","_malloc","_free"]' \
+            -sEXPORTED_FUNCTIONS='["_WebGame_Start","_WebGame_Frame","_WebGame_GetFrameBuffer","_WebGame_IsStarted","_WebGame_LastStartupError","_WebPadMgr_SetController","_WebRom_Load","_WebRom_Unload","_WebRom_GetSize","_WebRom_Read","_WebRom_FindDmaTable","_malloc","_free"]' \
             > build/web-game-bootstrap-probe/link-audit.log 2>&1
           status=$?
           set -e
@@ -125,11 +125,15 @@ jobs:
               print("\\n".join(log.splitlines()[-100:]))
           PY
           fi
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
       - name: Upload wasm32 objects and strict-link report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: oot-game-bootstrap-link-audit
           path: |
             build/web-game-bootstrap-probe/objects/
             build/web-game-bootstrap-probe/link-audit.log
-          if-no-files-found: error
+          if-no-files-found: warn
