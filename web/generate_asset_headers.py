@@ -206,6 +206,33 @@ def main() -> int:
                             # the file has one skeleton, all described limbs
                             # belong to that skeleton.
                             limbs = all_limbs
+                        if not limbs and len(skeleton_resources) > 1:
+                            # Some objects contain several offset-named
+                            # skeletons and limbs without matching symbol
+                            # prefixes (for example object_mu). Their limb
+                            # records are located beside their owning skeleton
+                            # in the asset file; assign each record to the
+                            # nearest skeleton offset so it cannot appear in
+                            # multiple generated enums.
+                            skeletons_with_offsets = [
+                                candidate
+                                for candidate in skeleton_resources
+                                if isinstance(candidate.range_start, int)
+                            ]
+                            if len(skeletons_with_offsets) > 1 and isinstance(
+                                resource.range_start, int
+                            ):
+                                limbs = [
+                                    candidate
+                                    for candidate in all_limbs
+                                    if isinstance(candidate.range_start, int)
+                                    and min(
+                                        skeletons_with_offsets,
+                                        key=lambda skeleton: abs(
+                                            candidate.range_start - skeleton.range_start
+                                        ),
+                                    ) is resource
+                                ]
                         if not limbs:
                             limbs = [
                                 candidate
