@@ -239,14 +239,6 @@ def main() -> int:
                                 if getattr(candidate, "enum_member_name", "").startswith(enum_prefix)
                             ]
                         limbs.sort(key=lambda candidate: candidate.range_start)
-                        if file.name == "object_mu":
-                            print(
-                                "DEBUG object_mu skeleton "
-                                f"name={resource.name!r} offset={resource.range_start!r} "
-                                f"name_prefix={name_prefix!r} "
-                                f"all_skeletons={[(item.name, item.range_start) for item in skeleton_resources]!r} "
-                                f"selected_limbs={[item.name for item in limbs]!r}"
-                            )
                         if not limbs:
                             # Some XML descriptors reference a skeleton whose
                             # limb records are intentionally not described.

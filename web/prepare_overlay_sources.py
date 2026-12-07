@@ -317,12 +317,15 @@ def build_full_overlay_asset_stub(
 
     resources = [
         node for node in list(file_node)
-        if node.tag in {"Texture", "Array", "DList", "Mtx"}
+        if node.tag in {"Texture", "Array", "DList", "Mtx", "Animation"}
     ]
     if not resources:
         raise RuntimeError(f"{xml_path} contains no supported resources for {overlay}")
 
-    definitions = ['#include "ultra64.h"', ""]
+    definitions = ['#include "ultra64.h"']
+    if any(resource.tag == "Animation" for resource in resources):
+        definitions.append('#include "animation.h"')
+    definitions.append("")
     appended_assets: list[dict[str, object]] = []
     seen_symbols: set[str] = set()
 
@@ -381,9 +384,16 @@ def build_full_overlay_asset_stub(
             kind = "dlist_static"
             definitions.append(f"Gfx {name}[{count}];")
 
-        else:
+        elif resource.tag == "Mtx":
             c_type, count, size, kind = "Mtx", 1, TYPE_SIZES["Mtx"], "swap16"
             definitions.append(f"Mtx {name};")
+
+        elif resource.tag == "Animation":
+            c_type, count, size, kind = "AnimationHeader", 1, 0x10, "animation_header"
+            definitions.append(f"AnimationHeader {name};")
+
+        else:
+            raise RuntimeError(f"Unsupported full-overlay resource {resource.tag} for {name}")
 
         appended_assets.append({
             "symbol": name,
@@ -648,6 +658,34 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             symbol = str(item["symbol"])
             offset = int(item["offset"])
             size = int(item["size"])
+            if kind == "animation_header":
+                loader_lines += [
+                    "    {",
+                    f"        if (overlaySize < 0x{offset + 0x10:X}U) return -18;",
+                    f"        u32 frameAddress = WebOverlay_ReadBE32(overlayData + 0x{offset + 4:X}U);",
+                    f"        u32 jointAddress = WebOverlay_ReadBE32(overlayData + 0x{offset + 8:X}U);",
+                    f"        if (frameAddress < 0x{overlay_vram_start:X}U || jointAddress < 0x{overlay_vram_start:X}U) return -19;",
+                    f"        size_t frameOffset = (size_t)(frameAddress - 0x{overlay_vram_start:X}U);",
+                    f"        size_t jointOffset = (size_t)(jointAddress - 0x{overlay_vram_start:X}U);",
+                    f"        if (frameOffset >= jointOffset || jointOffset >= 0x{offset:X}U) return -20;",
+                    "        size_t frameBytes = jointOffset - frameOffset;",
+                    f"        size_t jointBytes = 0x{offset:X}U - jointOffset;",
+                    "        if (frameBytes == 0U || jointBytes == 0U || (frameBytes % 2U) != 0U || (jointBytes % 6U) != 0U) return -21;",
+                    "        if (frameOffset > overlaySize || frameBytes > overlaySize - frameOffset || jointOffset > overlaySize || jointBytes > overlaySize - jointOffset) return -22;",
+                    "        s16* frameData = (s16*)malloc(frameBytes);",
+                    "        JointIndex* jointIndices = (JointIndex*)malloc(jointBytes);",
+                    "        if (frameData == NULL || jointIndices == NULL) { free(frameData); free(jointIndices); return -23; }",
+                    "        memcpy(frameData, overlayData + frameOffset, frameBytes);",
+                    "        memcpy(jointIndices, overlayData + jointOffset, jointBytes);",
+                    "        WebOverlay_Swap16(frameData, frameBytes);",
+                    "        WebOverlay_Swap16(jointIndices, jointBytes);",
+                    f"        {symbol}.common.frameCount = (s16)WebOverlay_ReadBE16(overlayData + 0x{offset:X}U);",
+                    f"        {symbol}.frameData = frameData;",
+                    f"        {symbol}.jointIndices = jointIndices;",
+                    f"        {symbol}.staticIndexMax = WebOverlay_ReadBE16(overlayData + 0x{offset + 12:X}U);",
+                    "    }",
+                ]
+                continue
             if kind in {"dlist_dynamic", "dlist_static"}:
                 loader_lines += [
                     "    {",
