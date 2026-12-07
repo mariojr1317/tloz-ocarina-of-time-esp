@@ -422,6 +422,20 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                 appended_assets.extend(
                     build_full_overlay_asset_stub(output, include_path, xml_path, overlay)
                 )
+                # Inline the generated declarations into the temporary copy of
+                # the original source. This avoids relying on quoted-include
+                # search order for an asset file that only exists in the build
+                # directory, while leaving the checked-in game source untouched.
+                stub_path = stub_root / include_path
+                stub_lines = stub_path.read_text(encoding="utf-8").splitlines()
+                declarations = [
+                    line for line in stub_lines
+                    if line.strip() != '#include "ultra64.h"'
+                ]
+                declaration_replacements.append(
+                    (include_match.start(), include_match.end(), "\\n".join(declarations))
+                )
+                print(f"Inlined generated overlay declarations: {source_rel} -> {include_path}")
                 continue
 
             resource_name = include_file.removesuffix(".inc.c").split(".", 1)[0]
