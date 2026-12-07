@@ -10,7 +10,7 @@ python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --prefix scen
 python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu --prefix scenes --output "${OUT}/headers"
 FLAGS=(
   -std=gnu11 -O0 -g0 -c -ffunction-sections -fdata-sections
-  -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=1 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
+  -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
   -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB
   -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0
   -I"${OUT}/headers" -I"${OUT}/asset_stubs" -I"${ROOT}/include" -I"${ROOT}/include/libc" -I"${ROOT}"
