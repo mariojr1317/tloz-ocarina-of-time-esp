@@ -4,6 +4,16 @@
 #include "string.h"
 #include "tex_len.h"
 
+/*
+ * The PAL GameCube file-select uses separate German-only vertex arrays that
+ * are not part of the web asset set. Reuse the original generic vertex arrays
+ * for the browser target; console platform builds retain their own paths.
+ */
+#if PLATFORM_WEB
+#define gOptionsMenuHeadersGERVtx gOptionsMenuHeadersVtx
+#define gOptionsMenuSettingsGERVtx gOptionsMenuSettingsVtx
+#endif
+
 #ifndef bzero
 #define bzero(destination, length) memset((destination), 0, (length))
 #endif
