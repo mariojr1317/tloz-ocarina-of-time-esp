@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 
 INCLUDE_RE = re.compile(
-    r'^\s*#include\s+"(?P<path>assets/overlays/(?P<overlay>[^/]+)/(?P<file>[^"]+?)(?P<suffix>\.inc\.c|\.c))"',
+    r'^[ \t]*#include[ \t]+"(?P<path>assets/overlays/(?P<overlay>[^/]+)/(?P<file>[^"]+?)(?P<suffix>\.inc\.c|\.c))"',
     re.MULTILINE,
 )
 DECL_RE = re.compile(
