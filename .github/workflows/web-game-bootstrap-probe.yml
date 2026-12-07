@@ -95,9 +95,10 @@ jobs:
             -o build/web-game-bootstrap-probe/web-bootstrap-audit.js \
             -Wl,--no-entry -Wl,--gc-sections -Wl,--error-limit=0 \
             -sMODULARIZE=1 -sEXPORT_NAME=createOotWebAuditModule \
+            -sENVIRONMENT=web -sASYNCIFY=1 \
             -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=33554432 \
             -sERROR_ON_UNDEFINED_SYMBOLS=1 \
-            -sEXPORTED_FUNCTIONS='["_WebGame_Start","_WebGame_Frame","_WebGame_GetFrameBuffer","_WebGame_IsStarted","_WebGame_LastStartupError","_WebPadMgr_SetController","_WebRom_Load","_WebRom_Unload","_WebRom_GetSize","_WebRom_Read","_WebRom_FindDmaTable","_malloc","_free"]' \
+            -sEXPORTED_FUNCTIONS='["_WebGame_Start","_WebGame_Frame","_WebGame_GetFrameBuffer","_WebGame_IsStarted","_WebGame_LastStartupError","_WebPadMgr_SetController","_WebCfb_GetFrameBuffer","_WebCfb_GetFrameBufferByteLength","_WebRom_Load","_WebRom_Unload","_WebRom_GetSize","_WebRom_Read","_WebRom_FindDmaTable","_malloc","_free"]' \
             > build/web-game-bootstrap-probe/link-audit.log 2>&1
           status=$?
           set -e
@@ -135,5 +136,7 @@ jobs:
           name: oot-game-bootstrap-link-audit
           path: |
             build/web-game-bootstrap-probe/objects/
+            build/web-game-bootstrap-probe/web-bootstrap-audit.js
+            build/web-game-bootstrap-probe/web-bootstrap-audit.wasm
             build/web-game-bootstrap-probe/link-audit.log
           if-no-files-found: warn
