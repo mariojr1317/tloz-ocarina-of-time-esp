@@ -433,7 +433,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                     if line.strip() != '#include "ultra64.h"'
                 ]
                 declaration_replacements.append(
-                    (include_match.start(), include_match.end(), "\\n".join(declarations))
+                    (include_match.start(), include_match.end(), "\n".join(declarations))
                 )
                 print(f"Inlined generated overlay declarations: {source_rel} -> {include_path}")
                 continue
