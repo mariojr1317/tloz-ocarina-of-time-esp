@@ -143,7 +143,7 @@ done
 
 for source in src/code/*.c; do
   case "$source" in
-    *.inc.c|src/code/z_actor_dlftbls.c|src/code/z_effect_soft_sprite_dlftbls.c|src/code/z_game_dlftbls.c|src/code/sys_cfb.c|src/code/padmgr.c|src/code/fault_gc.c|src/code/fault_gc_drawer.c)
+    *.inc.c|src/code/z_actor_dlftbls.c|src/code/z_effect_soft_sprite_dlftbls.c|src/code/z_game_dlftbls.c|src/code/sys_cfb.c|src/code/padmgr.c|src/code/fault_n64.c|src/code/fault_gc.c|src/code/fault_gc_drawer.c)
       continue
       ;;
   esac
