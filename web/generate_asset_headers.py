@@ -170,15 +170,35 @@ def main() -> int:
 
                         enum_prefix = resource.enum_member_name_none.rsplit("_", 1)[0] + "_"
                         name_prefix = resource.name.removesuffix("Skel")
+                        other_skeleton_prefixes = [
+                            candidate.name.removesuffix("Skel")
+                            for candidate in file._resources
+                            if candidate is not resource
+                            and hasattr(candidate, "enum_member_name_none")
+                            and hasattr(candidate, "enum_member_name_max")
+                            and candidate.name.endswith("Skel")
+                        ]
+                        # When skeleton names are nested (for example, a shared
+                        # Twinrova skeleton alongside Kotake and Koume), assign
+                        # each limb to the longest matching skeleton prefix.
                         limbs = [
                             candidate
                             for candidate in file._resources
                             if candidate.__class__.__name__.endswith("LimbResource")
-                            and (
-                                candidate.name.startswith(name_prefix)
-                                or getattr(candidate, "enum_member_name", "").startswith(enum_prefix)
+                            and candidate.name.startswith(name_prefix)
+                            and not any(
+                                len(other_prefix) > len(name_prefix)
+                                and candidate.name.startswith(other_prefix)
+                                for other_prefix in other_skeleton_prefixes
                             )
                         ]
+                        if not limbs:
+                            limbs = [
+                                candidate
+                                for candidate in file._resources
+                                if candidate.__class__.__name__.endswith("LimbResource")
+                                and getattr(candidate, "enum_member_name", "").startswith(enum_prefix)
+                            ]
                         limbs.sort(key=lambda candidate: candidate.range_start)
                         if not limbs:
                             # Some XML descriptors reference a skeleton whose
