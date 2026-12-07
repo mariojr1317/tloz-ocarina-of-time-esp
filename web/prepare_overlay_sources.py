@@ -627,6 +627,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             "#include <stdlib.h>",
             "#include <string.h>",
             "extern void* malloc(size_t size);",
+            "extern void free(void* pointer);",
             "extern u16 WebOverlay_ReadBE16(const u8* data);",
             "extern u32 WebOverlay_ReadBE32(const u8* data);",
             "extern void WebOverlay_Swap16(void* data, size_t size);",
