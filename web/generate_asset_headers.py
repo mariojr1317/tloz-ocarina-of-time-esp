@@ -125,8 +125,20 @@ def main() -> int:
             header_path = output_root / rel_dir / f"{file.name}.h"
             header_path.parent.mkdir(parents=True, exist_ok=True)
 
-            # Preserve any declarations already supplied in the repository.
+            # Preserve the repository's original asset header when it
+            # exists. These headers can contain hand-maintained size aliases
+            # and version-specific declarations that are not represented in
+            # the XML descriptor (for example PAUSE_MENU_CURSOR_CORNER_TEX_SIZE).
+            source_header = ROOT / rel_dir / f"{file.name}.h"
             if header_path.exists():
+                continue
+            if source_header.is_file():
+                header_path.write_text(
+                    source_header.read_text(encoding="utf-8"),
+                    encoding="utf-8",
+                    newline="\n",
+                )
+                print(f"Preserved original asset header: {source_header.relative_to(ROOT)}")
                 continue
 
             guard = (file.name + "_H").upper()
