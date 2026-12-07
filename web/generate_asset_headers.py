@@ -14,6 +14,42 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def extract_unconditional_header_macros(source_header: Path) -> list[tuple[str, str]]:
+    """Keep hand-maintained texture-size macros without importing private includes."""
+    lines = source_header.read_text(encoding="utf-8").splitlines()
+    macros: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    conditional_depth = 0
+    index = 0
+    header_guard = source_header.stem.upper() + "_H"
+
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.lstrip()
+        directive = re.match(r"#\s*(if|ifdef|ifndef|endif)\b", stripped)
+        if directive:
+            if directive.group(1) == "endif":
+                conditional_depth = max(0, conditional_depth - 1)
+            else:
+                conditional_depth += 1
+            index += 1
+            continue
+
+        define = re.match(r"#\s*define\s+([A-Za-z_]\w*)\b", stripped)
+        if define and conditional_depth <= 1:
+            name = define.group(1)
+            block = [line]
+            while block[-1].rstrip().endswith("\\") and index + 1 < len(lines):
+                index += 1
+                block.append(lines[index])
+            if name != header_guard and name not in seen:
+                macros.append((name, "\n".join(block) + "\n"))
+                seen.add(name)
+        index += 1
+
+    return macros
+
+
 def get_existing_enum_names() -> set[str]:
     """Return enum tags already declared by the original project headers."""
     enum_names: set[str] = set()
@@ -125,20 +161,17 @@ def main() -> int:
             header_path = output_root / rel_dir / f"{file.name}.h"
             header_path.parent.mkdir(parents=True, exist_ok=True)
 
-            # Preserve the repository's original asset header when it
-            # exists. These headers can contain hand-maintained size aliases
-            # and version-specific declarations that are not represented in
-            # the XML descriptor (for example PAUSE_MENU_CURSOR_CORNER_TEX_SIZE).
+            # Original texture headers can contain hand-maintained size
+            # aliases missing from XML. Keep only their unconditional macros,
+            # not their private includes or declarations, which may depend on
+            # unrelated object headers that are intentionally stubbed in CI.
             source_header = ROOT / rel_dir / f"{file.name}.h"
+            texture_macros = (
+                extract_unconditional_header_macros(source_header)
+                if rel_dir.parts[:2] == ("assets", "textures") and source_header.is_file()
+                else []
+            )
             if header_path.exists():
-                continue
-            if source_header.is_file():
-                header_path.write_text(
-                    source_header.read_text(encoding="utf-8"),
-                    encoding="utf-8",
-                    newline="\n",
-                )
-                print(f"Preserved original asset header: {source_header.relative_to(ROOT)}")
                 continue
 
             guard = (file.name + "_H").upper()
@@ -270,6 +303,12 @@ def main() -> int:
                         raise RuntimeError(
                             f"Cannot declare {resource.name} in {header_path}"
                         ) from exc
+                if texture_macros:
+                    header.write("\n/* Original hand-maintained texture size macros. */\n")
+                    for macro_name, macro_source in texture_macros:
+                        header.write(f"#ifndef {macro_name}\n")
+                        header.write(macro_source)
+                        header.write("#endif\n")
                 header.write(f"\n#endif /* {guard} */\n")
 
             emitted += 1
