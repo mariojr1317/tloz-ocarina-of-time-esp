@@ -95,10 +95,25 @@ def load_preprocessor_macros(root: Path, version: str) -> dict[str, int]:
     version_macro = version.upper().replace("-", "_")
     if version_macro not in macros:
         raise RuntimeError(f"Cannot resolve OOT_VERSION macro for {version}")
+    pal_versions = {
+        "PAL_1_0",
+        "PAL_1_1",
+        "GC_EU",
+        "GC_EU_MQ",
+        "GC_EU_DBG_2",
+        "GC_EU_DBG",
+        "GC_EU_MQ_DBG",
+    }
     macros.update({
         "OOT_VERSION": macros[version_macro],
+        # These are selected conditionally in versions.h. The simple numeric
+        # define scan above sees both sides of each #if, so set the resolved
+        # values explicitly for the selected ROM version.
+        "OOT_PAL": int(version_macro in pal_versions),
+        "OOT_NTSC": int(version_macro not in pal_versions),
+        "OOT_PAL_N64": int(version_macro in {"PAL_1_0", "PAL_1_1"}),
         "PLATFORM_N64": 0,
-        "PLATFORM_GC": 1,
+        "PLATFORM_GC": 0,
         "PLATFORM_IQUE": 0,
         "PLATFORM_WEB": 1,
         "DEBUG_FEATURES": 0,
