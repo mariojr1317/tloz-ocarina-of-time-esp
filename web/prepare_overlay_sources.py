@@ -51,6 +51,10 @@ COLLISION_CHILD_KINDS = {value[2] for value in COLLISION_CHILDREN.values()}
 # Both bg-camera indexes and water-box camera indexes occupy the low 8 bits.
 MAX_BG_CAM_INFOS = 0x100
 
+# Maximum static storage reserved for a DList that is the final described
+# resource in an overlay. Earlier DLists use the span up to the next XML asset.
+DEFAULT_DLIST_STORAGE_BYTES = 0x4000
+
 TYPE_SIZES = {
     "Gfx": 8,
     "Vtx": 16,
@@ -208,7 +212,28 @@ def find_resource(xml_path: Path, overlay: str, resource_name: str) -> ET.Elemen
     )
 
 
-def resource_size(resource: ET.Element, c_type: str, declared_count: str) -> tuple[int, int, str]:
+def dlist_storage_capacity(file_node: ET.Element, resource: ET.Element) -> int:
+    """Return a safe, 8-byte-aligned upper bound for a ROM-backed display list."""
+    offset = int(resource.attrib["Offset"], 0)
+    following_offsets = [
+        int(candidate.attrib["Offset"], 0)
+        for candidate in list(file_node)
+        if candidate is not resource
+        and "Offset" in candidate.attrib
+        and int(candidate.attrib["Offset"], 0) > offset
+    ]
+    capacity = min(following_offsets) - offset if following_offsets else DEFAULT_DLIST_STORAGE_BYTES
+    capacity -= capacity % TYPE_SIZES["Gfx"]
+    if capacity < TYPE_SIZES["Gfx"]:
+        raise RuntimeError(
+            f"Display list {resource.attrib.get('Name', '?')} has no room for a Gfx command"
+        )
+    return capacity
+
+
+def resource_size(
+    resource: ET.Element, c_type: str, declared_count: str, dlist_capacity: int | None = None
+) -> tuple[int, int, str]:
     tag = resource.tag
     if tag == "Texture":
         width = int(resource.attrib["Width"], 0)
@@ -246,7 +271,10 @@ def resource_size(resource: ET.Element, c_type: str, declared_count: str) -> tup
         if c_type != "Gfx":
             raise RuntimeError(f"Display list {resource.attrib['Name']} is declared as {c_type}, not Gfx")
         if not declared_count.isdigit():
-            return 0, 0, "dlist_dynamic"
+            if dlist_capacity is None:
+                raise RuntimeError(f"No static storage bound for display list {resource.attrib['Name']}")
+            count = dlist_capacity // TYPE_SIZES["Gfx"]
+            return count * TYPE_SIZES["Gfx"], count, "dlist_static"
         count = int(declared_count)
         return count * TYPE_SIZES["Gfx"], count, "swap32"
 
@@ -347,9 +375,11 @@ def build_full_overlay_asset_stub(
             definitions.append(f"{c_type} {name}[{count}];")
 
         elif resource.tag == "DList":
-            c_type, count, size, kind = "Gfx", 0, 0, "dlist_dynamic"
-            dynamic = True
-            definitions.append(f"Gfx* {name};")
+            c_type = "Gfx"
+            size = dlist_storage_capacity(file_node, resource)
+            count = size // TYPE_SIZES["Gfx"]
+            kind = "dlist_static"
+            definitions.append(f"Gfx {name}[{count}];")
 
         else:
             c_type, count, size, kind = "Mtx", 1, TYPE_SIZES["Mtx"], "swap16"
@@ -523,7 +553,14 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                     raise RuntimeError(
                         f"Include {include_path} is inside declaration for {symbol}, expected {resource_name}"
                     )
-                size, count, kind = resource_size(resource, c_type, declared_count)
+                dlist_capacity = (
+                    dlist_storage_capacity(file_node, resource)
+                    if resource.tag == "DList" and not declared_count.isdigit()
+                    else None
+                )
+                size, count, kind = resource_size(
+                    resource, c_type, declared_count, dlist_capacity
+                )
                 if kind == "dlist_dynamic":
                     dynamic = True
                     declaration_text = source_text[declaration.start():declaration.end()]
@@ -593,9 +630,11 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             for item in appended_assets
             if str(item["kind"]) not in COLLISION_CHILD_KINDS
             and str(item["kind"]) != "collision_header"
+            and str(item["kind"]) != "dlist_static"
         ) if any(
             str(item["kind"]) not in COLLISION_CHILD_KINDS
             and str(item["kind"]) != "collision_header"
+            and str(item["kind"]) != "dlist_static"
             for item in appended_assets
         ) else 0
         if required_end:
@@ -609,19 +648,30 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             symbol = str(item["symbol"])
             offset = int(item["offset"])
             size = int(item["size"])
-            if kind == "dlist_dynamic":
+            if kind in {"dlist_dynamic", "dlist_static"}:
                 loader_lines += [
                     "    {",
-                    f"        size_t commandCount = 0U; s32 foundEnd = 0;",
+                    "        size_t commandCount = 0U; s32 foundEnd = 0;",
                     f"        if (overlaySize < 0x{offset:X}U) return -13;",
-                    "        while (overlaySize - 0x%XU - commandCount * 8U >= 8U) {" % offset,
+                    *(
+                        [f"        size_t commandCapacity = (sizeof({symbol}) / sizeof({symbol}[0]));"]
+                        if kind == "dlist_static"
+                        else [f"        size_t commandCapacity = (overlaySize - 0x{offset:X}U) / 8U;"]
+                    ),
+                    f"        size_t availableCommands = (overlaySize - 0x{offset:X}U) / 8U;",
+                    "        if (commandCapacity > availableCommands) commandCapacity = availableCommands;",
+                    "        while (commandCount < commandCapacity) {",
                     f"            const u8* command = overlayData + 0x{offset:X}U + commandCount * 8U;",
                     "            commandCount++;",
                     "            if (command[0] == 0xDFU) { foundEnd = 1; break; }",
                     "        }",
                     "        if (!foundEnd || commandCount == 0U) return -14;",
                     "        size_t bytes = commandCount * 8U;",
-                    f"        {symbol} = (Gfx*)malloc(bytes); if ({symbol} == NULL) return -15;",
+                    *(
+                        [f"        if (bytes > sizeof({symbol})) return -15;"]
+                        if kind == "dlist_static"
+                        else [f"        {symbol} = (Gfx*)malloc(bytes); if ({symbol} == NULL) return -15;"]
+                    ),
                     f"        memcpy({symbol}, overlayData + 0x{offset:X}U, bytes);",
                     f"        WebOverlay_Swap32({symbol}, bytes);",
                     "    }",
@@ -934,9 +984,13 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
     ]
     for index, entries in sorted(grouped.items()):
         max_end = max(
-            int(item["offset"]) + int(item["size"])
-            for _, assets in entries
-            for item in assets
+            (
+                int(item["offset"]) + int(item["size"])
+                for _, assets in entries
+                for item in assets
+                if str(item["kind"]) != "dlist_static"
+            ),
+            default=0,
         )
         lines += [
             "    {",
