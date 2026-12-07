@@ -151,7 +151,14 @@ def main() -> int:
                                 f"extern {resource.get_c_declaration_base()};\n"
                             )
                             continue
-                        resource.write_c_declaration(header)
+                        # Browser overlays allocate display lists from the
+                        # user's ROM at startup. Their generated storage is a
+                        # pointer, so the temporary declaration-only header
+                        # must use the same type as the matching source stub.
+                        if resource.__class__.__name__ == "DListResource":
+                            header.write(f"extern Gfx* {resource.symbol_name};\n")
+                        else:
+                            resource.write_c_declaration(header)
                     except AssertionError as exc:
                         # Declaration-only mode has no ROM bytes, so a skeleton's
                         # segmented limb-pointer array cannot be decoded. The XML
