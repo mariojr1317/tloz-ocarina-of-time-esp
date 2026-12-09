@@ -1,6 +1,3 @@
-#include <stdarg.h>
-#include <stdio.h>
-
 #include "ultra64.h"
 
 /*
@@ -26,13 +23,8 @@ void osInvalICache(void* vaddr, s32 nbytes) {
 void osWritebackDCacheAll(void) {
 }
 
-/* Preserve original diagnostics without requiring a console device. */
+/* Debug output has no physical console on the web target. */
 s32 osSyncPrintf(const char* format, ...) {
-    va_list args;
-    s32 result;
-
-    va_start(args, format);
-    result = vfprintf(stderr, format, args);
-    va_end(args);
-    return result;
+    (void)format;
+    return 0;
 }
