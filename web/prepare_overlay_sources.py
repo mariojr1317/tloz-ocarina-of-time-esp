@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 
 INCLUDE_RE = re.compile(
-    r'^[ \t]*#include[ \t]+"(?P<path>assets/overlays/(?P<overlay>[^/]+)/(?P<file>[^"]+?)(?P<suffix>\.inc\.c|\.c))"',
+    r'^[ \t]*#include[ \t]+"(?P<path>assets/(?P<asset_kind>overlays|code)/(?P<overlay>[^/]+)/(?P<file>[^"]+?)(?P<suffix>\.inc\.c|\.c))"',
     re.MULTILINE,
 )
 DECL_RE = re.compile(
@@ -461,11 +461,13 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
     stub_root = output / "asset_stubs"
     source_root = output / "generated_sources"
     overlay_sources = sorted((root / "src/overlays").rglob("*.c"))
+    code_sources = sorted((root / "src/code").glob("*.c"))
+    source_paths = overlay_sources + code_sources
     macros = load_preprocessor_macros(root, version)
     loaders: list[tuple[str, int, list[dict[str, object]]]] = []
     prepared_sources: list[str] = []
 
-    for source_path in overlay_sources:
+    for source_path in source_paths:
         source_rel = source_path.relative_to(root).as_posix()
         if source_rel.endswith(".inc.c"):
             continue
@@ -482,31 +484,38 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             # branch check for individual .inc.c assets, whose declarations
             # are tied to the selected ROM version.
             if match.group("suffix") == ".c"
-            or source_text.rfind("\\n", 0, match.start()) + 1 in active_starts
+            or source_text.rfind("\n", 0, match.start()) + 1 in active_starts
         ]
         if not include_matches:
             continue
 
         appended_assets: list[dict[str, object]] = []
         declaration_replacements: list[tuple[int, int, str]] = []
-        xml_path = root / "assets" / "xml" / "overlays" / f"{include_matches[0].group('overlay')}.xml"
+        asset_kind = include_matches[0].group("asset_kind")
+        asset_bucket = include_matches[0].group("overlay")
+        descriptor_name = asset_bucket if asset_kind == "overlays" else "code"
+        xml_path = root / "assets" / "xml" / asset_kind / f"{asset_bucket}.xml"
         xml_document = ET.parse(xml_path).getroot()
         file_node = next(
-            (node for node in xml_document.iter("File") if node.attrib.get("Name") == include_matches[0].group("overlay")),
+            (node for node in xml_document.iter("File") if node.attrib.get("Name") == descriptor_name),
             None,
         )
         if file_node is None:
-            raise RuntimeError(f"{xml_path} has no overlay file descriptor")
-        collision_nodes = [node for node in list(file_node) if node.tag == "Collision"]
+            raise RuntimeError(f"{xml_path} has no File Name={descriptor_name}")
+        collision_nodes = (
+            [node for node in list(file_node) if node.tag == "Collision"]
+            if asset_kind == "overlays"
+            else []
+        )
 
         for include_match in include_matches:
             dynamic = False
             overlay = include_match.group("overlay")
             include_path = include_match.group("path")
             include_file = include_match.group("file") + include_match.group("suffix")
-            if include_match.group("suffix") == ".c":
+            if include_match.group("suffix") == ".c" and asset_kind == "overlays":
                 appended_assets.extend(
-                    build_full_overlay_asset_stub(output, include_path, xml_path, overlay)
+                    build_full_overlay_asset_stub(output, include_path, xml_path, descriptor_name)
                 )
                 # Inline the generated declarations into the temporary copy of
                 # the original source. This avoids relying on quoted-include
@@ -525,7 +534,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                 continue
 
             resource_name = include_file.removesuffix(".inc.c").split(".", 1)[0]
-            resource = find_resource(xml_path, overlay, resource_name)
+            resource = find_resource(xml_path, descriptor_name, resource_name)
             prefix = source_text[: include_match.start()]
             declarations = list(DECL_RE.finditer(prefix))
             declaration = declarations[-1] if declarations else None
@@ -657,13 +666,17 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
             )
 
         overlay = include_matches[0].group("overlay")
-        if any(match.group("overlay") != overlay for match in include_matches):
-            raise RuntimeError(f"One C source references more than one overlay: {source_rel}")
-        if overlay not in segments:
-            raise RuntimeError(f"{overlay} is missing from {segment_csv}")
-        index, overlay_vram_start = segments[overlay]
+        if any(
+            match.group("overlay") != overlay or match.group("asset_kind") != asset_kind
+            for match in include_matches
+        ):
+            raise RuntimeError(f"One C source references more than one asset segment: {source_rel}")
+        segment_name = overlay if asset_kind == "overlays" else "code"
+        if segment_name not in segments:
+            raise RuntimeError(f"{segment_name} is missing from {segment_csv}")
+        index, overlay_vram_start = segments[segment_name]
         if overlay_vram_start == 0:
-            raise RuntimeError(f"{overlay} has no VRAM start in {segment_csv}")
+            raise RuntimeError(f"{segment_name} has no VRAM start in {segment_csv}")
         function = function_name(source_rel)
 
         loader_lines = [
