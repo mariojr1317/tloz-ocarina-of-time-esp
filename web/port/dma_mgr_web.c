@@ -7,6 +7,7 @@ extern void free(void* pointer);
 
 #include "dma.h"
 #include "web/port/rom_web.h"
+#include "web/port/web_message_tables.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -120,8 +121,15 @@ s32 DmaMgr_DmaRomToRam(uintptr_t rom, void* ram, size_t size) {
 }
 
 s32 DmaMgr_RequestSync(void* ram, uintptr_t vrom, size_t size) {
+    s32 messageRead;
+
     if (!sWebDmaReady) {
         return -1;
+    }
+
+    messageRead = WebMessage_DmaRead(vrom, ram, size);
+    if (messageRead != 0) {
+        return messageRead > 0 ? 0 : -1;
     }
 
     return (s32)WebRom_ReadVrom(vrom, ram, size);
