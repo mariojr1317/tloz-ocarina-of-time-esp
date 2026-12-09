@@ -13,6 +13,9 @@
 #endif
 #include "printf.h"
 #include "segment_symbols.h"
+#if PLATFORM_WEB
+#include "web/port/web_message_tables.h"
+#endif
 #include "sequence.h"
 #include "stack_pad.h"
 #include "regs.h"
