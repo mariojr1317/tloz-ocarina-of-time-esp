@@ -48,6 +48,21 @@ static s32 WebMessage_ResolveOffset(u32 address, size_t segmentSize, size_t* out
     return 0;
 }
 
+static void WebMessage_ReleaseSegments(void) {
+    WebDmaMgr_FreeOverlay(sNesMessageData);
+    WebDmaMgr_FreeOverlay(sGerMessageData);
+    WebDmaMgr_FreeOverlay(sFraMessageData);
+    WebDmaMgr_FreeOverlay(sStaffMessageData);
+    sNesMessageData = NULL;
+    sGerMessageData = NULL;
+    sFraMessageData = NULL;
+    sStaffMessageData = NULL;
+    sNesMessageSize = 0U;
+    sGerMessageSize = 0U;
+    sFraMessageSize = 0U;
+    sStaffMessageSize = 0U;
+}
+
 static void WebMessage_FreeTables(void) {
     free(sNesMessageEntryTablePtr);
     free(sGerMessageEntryTablePtr);
@@ -85,7 +100,7 @@ static s32 WebMessage_LoadEntryTable(const u8* codeData, size_t codeSize,
     MessageTableEntry* table;
 
     if (codeData == NULL || messageData == NULL || outTable == NULL ||
-        outCount == NULL || tableOffset > codeSize ||
+        tableOffset > codeSize ||
         codeSize - tableOffset < sizeof(u16)) {
         return -1;
     }
@@ -130,7 +145,9 @@ static s32 WebMessage_LoadEntryTable(const u8* codeData, size_t codeSize,
     table[count].typePos = 0U;
     table[count].segment = NULL;
     *outTable = table;
-    *outCount = count + 1U;
+    if (outCount != NULL) {
+        *outCount = count + 1U;
+    }
     return 0;
 }
 
@@ -174,7 +191,6 @@ s32 WebMessageTables_Init(void) {
     u8* codeData = NULL;
     size_t codeSize = 0U;
     size_t nesEntryCount = 0U;
-    size_t staffEntryCount = 0U;
     size_t languagePointerCount;
     s32 result;
 
@@ -183,6 +199,7 @@ s32 WebMessageTables_Init(void) {
     }
 
     WebMessage_FreeTables();
+    WebMessage_ReleaseSegments();
 
     if (WebMessage_LoadSegment(WEB_MESSAGE_CODE_DMA_INDEX, &codeData, &codeSize) != 0) {
         return -1;
@@ -197,6 +214,7 @@ s32 WebMessageTables_Init(void) {
         WebMessage_LoadSegment(WEB_MESSAGE_STAFF_DMA_INDEX, &sStaffMessageData,
                                &sStaffMessageSize) != 0) {
         WebDmaMgr_FreeOverlay(codeData);
+        WebMessage_ReleaseSegments();
         return -2;
     }
 
@@ -212,10 +230,11 @@ s32 WebMessageTables_Init(void) {
     result = WebMessage_LoadEntryTable(
         codeData, codeSize, WEB_MESSAGE_STAFF_TABLE_OFFSET,
         sStaffMessageData, sStaffMessageSize, &sStaffMessageEntryTablePtr,
-        &staffEntryCount);
+        NULL);
     if (result != 0) {
         WebMessage_FreeTables();
         WebDmaMgr_FreeOverlay(codeData);
+        WebMessage_ReleaseSegments();
         return -4;
     }
 
@@ -225,6 +244,7 @@ s32 WebMessageTables_Init(void) {
     if (nesEntryCount < 3U) {
         WebMessage_FreeTables();
         WebDmaMgr_FreeOverlay(codeData);
+        WebMessage_ReleaseSegments();
         return -5;
     }
     languagePointerCount = nesEntryCount - 2U;
@@ -234,6 +254,7 @@ s32 WebMessageTables_Init(void) {
     if (result != 0) {
         WebMessage_FreeTables();
         WebDmaMgr_FreeOverlay(codeData);
+        WebMessage_ReleaseSegments();
         return -6;
     }
 
@@ -243,6 +264,7 @@ s32 WebMessageTables_Init(void) {
     WebDmaMgr_FreeOverlay(codeData);
     if (result != 0) {
         WebMessage_FreeTables();
+        WebMessage_ReleaseSegments();
         return -7;
     }
 
