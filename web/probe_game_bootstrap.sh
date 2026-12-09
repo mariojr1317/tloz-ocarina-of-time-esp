@@ -13,7 +13,7 @@ FLAGS=(
   -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1
   -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB
   -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0
-  -I"${OUT}/headers" -I"${OUT}/asset_stubs" -I"${ROOT}/include" -I"${ROOT}/include/libc" -I"${ROOT}"
+  -I"${OUT}/headers" -I"${OUT}/generated_headers" -I"${OUT}/asset_stubs" -I"${ROOT}/include" -I"${ROOT}/include/libc" -I"${ROOT}"
   -include "${ROOT}/web/port/web_compat.h"
   -Wno-unknown-pragmas -Wno-incompatible-library-redeclaration
 )
@@ -105,6 +105,7 @@ SOURCES=(
   web/port/sys_ucode_web.c
   web/port/fault_web.c
   web/port/dma_mgr_web.c
+  web/port/web_message_tables_web.c
   web/port/rom_web.c
   web/port/os_thread_web.c
   web/port/os_mesg_web.c
