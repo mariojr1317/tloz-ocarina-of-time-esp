@@ -4483,6 +4483,7 @@ void Message_Update(PlayState* play) {
 }
 
 void Message_SetTables(void) {
+#if !PLATFORM_WEB
 #if OOT_NTSC
     sJpnMessageEntryTablePtr = sJpnMessageEntryTable;
     sNesMessageEntryTablePtr = sNesMessageEntryTable;
@@ -4493,6 +4494,7 @@ void Message_SetTables(void) {
 #endif
 
     sStaffMessageEntryTablePtr = sStaffMessageEntryTable;
+#endif
 
 #if PLATFORM_N64 && OOT_NTSC
     if ((B_80121220 != NULL) && (B_80121220->unk_58 != NULL)) {
