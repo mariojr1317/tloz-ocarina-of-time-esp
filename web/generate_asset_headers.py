@@ -361,7 +361,7 @@ def main() -> int:
                 for resource in file._resources:
                     declaration = resource.get_c_declaration_base()
                     match = re.fullmatch(
-                        r"(?P<ctype>.+?)\\s+(?P<symbol>[A-Za-z_]\\w*)(?P<array>(?:\\s*\\[[0-9]*\\])*)",
+                        r"(?P<ctype>.+?)\s+(?P<symbol>[A-Za-z_]\w*)(?P<array>(?:\s*\[[0-9]*\])*)",
                         declaration,
                     )
                     if match is None:
@@ -374,7 +374,7 @@ def main() -> int:
                     array = match.group("array").strip()
                     address = (collection.start_address.segment << 24) | resource.range_start
                     if array:
-                        length_match = re.fullmatch(r"\\[([0-9]+)\\]", array)
+                        length_match = re.fullmatch(r"\[([0-9]+)\]", array)
                         if length_match is not None:
                             array_length = length_match.group(1)
                         elif resource.range_end is not None:
@@ -403,11 +403,11 @@ def main() -> int:
 
                 if replacements:
                     header_text = header_text.replace(
-                        f"#define {guard}\\n",
-                        f"#define {guard}\\n\\n#include <stdint.h>\\n",
+                        f"#define {guard}\n",
+                        f"#define {guard}\n\n#include <stdint.h>\n",
                         1,
                     )
-                    header_path.write_text(header_text, encoding="utf-8", newline="\\n")
+                    header_path.write_text(header_text, encoding="utf-8", newline="\n")
 
             emitted += 1
             print(f"Generated declarations: {header_path.relative_to(output_root)}")
