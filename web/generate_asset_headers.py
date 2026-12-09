@@ -370,6 +370,11 @@ def main() -> int:
                         )
 
                     symbol = match.group("symbol")
+                    # Scene/object table macros reuse the file name as a token
+                    # parameter (for example DEFINE_SCENE(ydan_scene, ...).
+                    # Do not macro-replace the root file symbol itself.
+                    if symbol == file.name:
+                        continue
                     c_type = match.group("ctype").strip()
                     array = match.group("array").strip()
                     address = (collection.start_address.segment << 24) | resource.range_start
