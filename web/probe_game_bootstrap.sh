@@ -124,6 +124,11 @@ for source in "${SOURCES[@]}"; do
 done
 while IFS= read -r source; do
   [[ "$source" == *.inc.c ]] && continue
+  # When an MQ-specific companion exists, it defines the same global tables
+  # with MQ map/scene data. Compile that variant only for gc-eu-mq.
+  if [[ "$source" != *_mq.c && -f "${source%.c}_mq.c" ]]; then
+    continue
+  fi
   if [[ -z "${SOURCE_SEEN[$source]+present}" ]]; then
     SOURCES+=("$source")
     SOURCE_SEEN["$source"]=1
@@ -144,7 +149,7 @@ done
 
 for source in src/code/*.c; do
   case "$source" in
-    *.inc.c|src/code/z_actor_dlftbls.c|src/code/z_effect_soft_sprite_dlftbls.c|src/code/z_game_dlftbls.c|src/code/sys_cfb.c|src/code/padmgr.c|src/code/fault_n64.c|src/code/fault_gc.c|src/code/fault_gc_drawer.c)
+    *.inc.c|src/code/z_actor_dlftbls.c|src/code/z_effect_soft_sprite_dlftbls.c|src/code/z_game_dlftbls.c|src/code/sys_cfb.c|src/code/padmgr.c|src/code/fault_n64.c|src/code/fault_gc.c|src/code/fault_gc_drawer.c|src/code/z_ss_sram.c|src/code/sys_ucode.c|src/code/audio_stop_all_sfx.c)
       continue
       ;;
   esac
