@@ -518,7 +518,15 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
         if source_rel.endswith(".inc.c"):
             continue
         source_text = source_path.read_text(encoding="utf-8")
-        active_starts = active_include_line_starts(source_text, macros)
+        # Most code files have no ROM-backed asset includes. Avoid running
+        # the conditional scanner on unrelated source, which may contain
+        # preprocessor examples in comments or other non-include constructs.
+        if not INCLUDE_RE.search(source_text):
+            continue
+        try:
+            active_starts = active_include_line_starts(source_text, macros)
+        except RuntimeError as exc:
+            raise RuntimeError(f"{source_rel}: {exc}") from exc
         include_matches = [
             match
             for match in INCLUDE_RE.finditer(source_text)
