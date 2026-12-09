@@ -11,6 +11,10 @@
 #include "font.h"
 #include "message.h"
 
+#if PLATFORM_WEB
+#include "web/port/web_message_tables.h"
+#endif
+
 /**
  * Loads a texture from kanji for the requested `character` into the character texture buffer
  * at `codePointIndex`. The value of `character` is the SHIFT-JIS encoding of the character.
@@ -97,9 +101,16 @@ void Font_LoadOrderedFont(Font* font) {
         }
     }
 #elif OOT_PAL
+#if PLATFORM_WEB
+    if (WebMessage_GetOrderedFontRange(&font->msgOffset, &font->msgLength) != 0) {
+        return;
+    }
+    size = font->msgLength;
+#else
     messageDataStart = (const char*)_nes_message_data_staticSegmentStart;
     font->msgOffset = _message_0xFFFC_nes - messageDataStart;
     size = font->msgLength = _message_0xFFFD_nes - _message_0xFFFC_nes;
+#endif
     len = size;
     DMA_REQUEST_SYNC(font->msgBuf, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset, len,
                      "../z_kanfont.c", 122);
