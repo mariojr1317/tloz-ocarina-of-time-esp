@@ -498,7 +498,7 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
     generated_headers = output / "generated_headers"
     generated_headers.mkdir(parents=True, exist_ok=True)
     (generated_headers / "web_message_config.h").write_text(
-        "\\n".join(config_lines), encoding="utf-8"
+        "\n".join(config_lines), encoding="utf-8"
     )
     asset_start_offsets = {
         item["name"]: int(item.get("start_offset") or 0)
