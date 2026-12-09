@@ -35,6 +35,7 @@ typedef struct MessageTableEntry {
 /*
  *  Message Symbol Declarations
  */
+#if !PLATFORM_WEB
 
 /* Non-Credits Messages */
 
@@ -79,5 +80,6 @@ typedef struct MessageTableEntry {
 #include "assets/text/message_data_staff.h"
 
 #undef DEFINE_MESSAGE
+#endif /* !PLATFORM_WEB */
 
 #endif
