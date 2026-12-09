@@ -474,7 +474,15 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
         include_matches = [
             match
             for match in INCLUDE_RE.finditer(source_text)
-            if source_text.rfind("\n", 0, match.start()) + 1 in active_starts
+            # Full generated overlay .c includes must always be replaced with
+            # their temporary ROM-backed declarations. The lightweight
+            # conditional scanner can miss an include after complex source
+            # preprocessor branches; letting a generated .c reach the C
+            # preprocessor guarantees a missing-file failure. Keep the active
+            # branch check for individual .inc.c assets, whose declarations
+            # are tied to the selected ROM version.
+            if match.group("suffix") == ".c"
+            or source_text.rfind("\\n", 0, match.start()) + 1 in active_starts
         ]
         if not include_matches:
             continue
