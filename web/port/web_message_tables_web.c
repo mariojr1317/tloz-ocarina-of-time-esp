@@ -14,14 +14,6 @@ extern void free(void* pointer);
 extern void* WebDmaMgr_LoadOverlay(size_t index, size_t* outSize);
 extern void WebDmaMgr_FreeOverlay(void* data);
 
-/* These symbols are the ROM-segment bases used by the original game code.
- * DmaMgr_RequestSync routes accesses through WebMessage_DmaRead instead of
- * treating these WebAssembly addresses as physical ROM offsets. */
-u8 _nes_message_data_staticSegmentRomStart[1];
-u8 _ger_message_data_staticSegmentRomStart[1];
-u8 _fra_message_data_staticSegmentRomStart[1];
-u8 _staff_message_data_staticSegmentRomStart[1];
-
 static u8* sNesMessageData;
 static u8* sGerMessageData;
 static u8* sFraMessageData;
