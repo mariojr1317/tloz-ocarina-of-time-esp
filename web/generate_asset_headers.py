@@ -361,7 +361,7 @@ def main() -> int:
                 for resource in file._resources:
                     declaration = resource.get_c_declaration_base()
                     match = re.fullmatch(
-                        r"(?P<ctype>.+?)\s+(?P<symbol>[A-Za-z_]\w*)(?P<array>(?:\s*\[[0-9]*\])*)",
+                        r"(?P<ctype>.+?)\s+(?P<symbol>[A-Za-z_]\w*)(?P<array>(?:\s*\[[^\]]*\])*)",
                         declaration,
                     )
                     if match is None:
@@ -374,20 +374,20 @@ def main() -> int:
                     array = match.group("array").strip()
                     address = (collection.start_address.segment << 24) | resource.range_start
                     if array:
-                        length_match = re.fullmatch(r"\[([0-9]+)\]", array)
-                        if length_match is not None:
-                            array_length = length_match.group(1)
-                        elif resource.range_end is not None:
+                        dimensions = re.findall(r"\[\s*([^\]]*?)\s*\]", array)
+                        if dimensions and all(dimensions):
+                            array_suffix = "".join(f"[{dimension}]" for dimension in dimensions)
+                        elif len(dimensions) == 1 and resource.range_end is not None:
                             byte_length = resource.range_end - resource.range_start
-                            array_length = f"({byte_length}U / sizeof({c_type}))"
+                            array_suffix = f"[({byte_length}U / sizeof({c_type}))]"
                         else:
-                            array_length = None
+                            array_suffix = None
 
-                        if array_length is None:
+                        if array_suffix is None:
                             macro_value = f"(({c_type}*)(uintptr_t)0x{address:08X}U)"
                         else:
                             macro_value = (
-                                f"(*(({c_type} (*)[{array_length}])(uintptr_t)"
+                                f"(*(({c_type} (*){array_suffix})(uintptr_t)"
                                 f"0x{address:08X}U))"
                             )
                     else:
