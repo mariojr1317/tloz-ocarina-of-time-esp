@@ -2,6 +2,7 @@
 #define WEB_PORT_WEB_COMPAT_H
 
 #include "string.h"
+#include <math.h>
 #include "tex_len.h"
 
 /*
@@ -10,6 +11,10 @@
  * for the browser target; console platform builds retain their own paths.
  */
 #if PLATFORM_WEB
+/* IDO's libm data symbol is the standard quiet NaN on WASM. */
+#ifndef __libm_qnan_f
+#define __libm_qnan_f NAN
+#endif
 #define gOptionsMenuHeadersGERVtx gOptionsMenuHeadersVtx
 #define gOptionsMenuSettingsGERVtx gOptionsMenuSettingsVtx
 #endif
