@@ -149,6 +149,7 @@ void AudioMgr_ThreadEntry(void* arg) {
  * will have been removed, subsequent calls to this function will block indefinitely as the audio thread does not refill
  * the queue.
  */
+#if !PLATFORM_WEB
 void AudioMgr_WaitForInit(AudioMgr* audioMgr) {
     osRecvMesg(&audioMgr->initQueue, NULL, OS_MESG_BLOCK);
 }
@@ -174,3 +175,4 @@ void AudioMgr_Init(AudioMgr* audioMgr, void* stack, OSPri pri, OSId id, Schedule
     osCreateThread(&audioMgr->thread, id, AudioMgr_ThreadEntry, audioMgr, stack, pri);
     osStartThread(&audioMgr->thread);
 }
+#endif /* !PLATFORM_WEB */
