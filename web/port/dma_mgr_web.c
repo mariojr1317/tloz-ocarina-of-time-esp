@@ -30,6 +30,18 @@ size_t gDmaMgrDmaBuffSize;
 static s32 sWebDmaReady;
 static size_t sWebDmaEntryCount;
 
+/*
+ * Small DMA-only smoke tests do not link the full runtime message adapter.
+ * The game bootstrap links its strong implementation from
+ * web_message_tables_web.c, which overrides this no-message fallback.
+ */
+__attribute__((weak)) s32 WebMessage_DmaRead(uintptr_t romAddress, void* destination, size_t size) {
+    (void)romAddress;
+    (void)destination;
+    (void)size;
+    return 0;
+}
+
 WEB_DMA_EXPORT s32 WebDmaMgr_IsReady(void) {
     return sWebDmaReady;
 }
