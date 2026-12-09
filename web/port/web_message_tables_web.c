@@ -3,6 +3,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern void* malloc(size_t size);
+extern void free(void* pointer);
+
 #include "message_data_static.h"
 #include "web/port/rom_web.h"
 #include "web/port/web_message_tables.h"
