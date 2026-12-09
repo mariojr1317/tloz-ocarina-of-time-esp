@@ -84,6 +84,9 @@ SOURCES=(
   # the audio task/RSP backend is implemented, so rename those two functions.
   src/audio/game/general.c
   src/audio/game/sequence.c
+  src/audio/game/session_config.c
+  src/audio/internal/data.c
+  src/audio/internal/thread.c
   src/libu64/debug.c
 
   # Static web tables and browser platform adapters
@@ -104,6 +107,7 @@ SOURCES=(
   src/libu64/padsetup.c
   web/port/sys_cfb_web.c
   web/port/audio_mgr_web.c
+  web/port/cache_web.c
   web/port/ss_sram_web.c
   web/port/os_timer_web.c
   web/port/sys_ucode_web.c
@@ -144,7 +148,6 @@ done < <(find src/overlays -type f -name '*.c' | sort)
 # Original libultra graphics utility implementations, excluding the S2DEX
 # microcode-dependent helper which is not used by the software RSP path.
 for source in src/libultra/gu/*.c; do
-  [[ "$source" == "src/libultra/gu/us2dex.c" ]] && continue
   if [[ -z "${SOURCE_SEEN[$source]+present}" ]]; then
     SOURCES+=("$source")
     SOURCE_SEEN["$source"]=1
