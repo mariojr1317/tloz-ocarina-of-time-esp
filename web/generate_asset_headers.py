@@ -93,6 +93,7 @@ sys.path.insert(0, str(ROOT))
 from tools import version_config  # noqa: E402
 from tools.assets.descriptor.base import (  # noqa: E402
     BaseromFileBackingMemory,
+    SegmentStartAddress,
     get_resources_desc,
 )
 from tools.assets.extract import z64_resource_handlers  # noqa: E402
@@ -105,6 +106,11 @@ from tools.assets.extract.z64_resource_handlers import (  # noqa: E402
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", default="gc-eu-mq")
+    parser.add_argument(
+        "--web-segmented-addresses",
+        action="store_true",
+        help="Emit segmented ROM-address macros for resources in Segment collections",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--only",
@@ -348,6 +354,60 @@ def main() -> int:
                         header.write(macro_source)
                         header.write("#endif\n")
                 header.write(f"\n#endif /* {guard} */\n")
+
+            if args.web_segmented_addresses and isinstance(collection.start_address, SegmentStartAddress):
+                header_text = header_path.read_text(encoding="utf-8")
+                replacements = []
+                for resource in file._resources:
+                    declaration = resource.get_c_declaration_base()
+                    match = re.fullmatch(
+                        r"(?P<ctype>.+?)\\s+(?P<symbol>[A-Za-z_]\\w*)(?P<array>(?:\\s*\\[[0-9]*\\])*)",
+                        declaration,
+                    )
+                    if match is None:
+                        raise RuntimeError(
+                            f"Cannot create segmented declaration for {resource.name}: {declaration}"
+                        )
+
+                    symbol = match.group("symbol")
+                    c_type = match.group("ctype").strip()
+                    array = match.group("array").strip()
+                    address = (collection.start_address.segment << 24) | resource.range_start
+                    if array:
+                        length_match = re.fullmatch(r"\\[([0-9]+)\\]", array)
+                        if length_match is not None:
+                            array_length = length_match.group(1)
+                        elif resource.range_end is not None:
+                            byte_length = resource.range_end - resource.range_start
+                            array_length = f"({byte_length}U / sizeof({c_type}))"
+                        else:
+                            array_length = None
+
+                        if array_length is None:
+                            macro_value = f"(({c_type}*)(uintptr_t)0x{address:08X}U)"
+                        else:
+                            macro_value = (
+                                f"(*(({c_type} (*)[{array_length}])(uintptr_t)"
+                                f"0x{address:08X}U))"
+                            )
+                    else:
+                        macro_value = f"(*(({c_type}*)(uintptr_t)0x{address:08X}U))"
+
+                    for storage in ("extern", "static"):
+                        original = f"{storage} {declaration};"
+                        if original in header_text:
+                            replacement = f"#define {symbol} {macro_value}"
+                            if original not in replacements:
+                                replacements.append(original)
+                                header_text = header_text.replace(original, replacement)
+
+                if replacements:
+                    header_text = header_text.replace(
+                        f"#define {guard}\\n",
+                        f"#define {guard}\\n\\n#include <stdint.h>\\n",
+                        1,
+                    )
+                    header_path.write_text(header_text, encoding="utf-8", newline="\\n")
 
             emitted += 1
             print(f"Generated declarations: {header_path.relative_to(output_root)}")
