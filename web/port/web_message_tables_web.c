@@ -174,6 +174,7 @@ s32 WebMessageTables_Init(void) {
     u8* codeData = NULL;
     size_t codeSize = 0U;
     size_t nesEntryCount = 0U;
+    size_t staffEntryCount = 0U;
     size_t languagePointerCount;
     s32 result;
 
@@ -211,7 +212,7 @@ s32 WebMessageTables_Init(void) {
     result = WebMessage_LoadEntryTable(
         codeData, codeSize, WEB_MESSAGE_STAFF_TABLE_OFFSET,
         sStaffMessageData, sStaffMessageSize, &sStaffMessageEntryTablePtr,
-        NULL);
+        &staffEntryCount);
     if (result != 0) {
         WebMessage_FreeTables();
         WebDmaMgr_FreeOverlay(codeData);
@@ -253,8 +254,6 @@ s32 WebMessage_GetOrderedFontRange(s32* outOffset, s32* outSize) {
     MessageTableEntry* entry;
     const char* start = NULL;
     const char* end = NULL;
-    size_t i;
-
     if (!sMessageTablesReady || sNesMessageEntryTablePtr == NULL ||
         outOffset == NULL || outSize == NULL) {
         return -1;
