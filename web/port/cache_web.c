@@ -1,5 +1,8 @@
 #include "ultra64.h"
 
+/* libultra declares this IDO libm constant as a data symbol. */
+f32 __libm_qnan_f = __builtin_nanf("");
+
 /*
  * WebAssembly linear memory is coherent and instruction/data cache
  * maintenance is managed by the browser engine. These libultra entry points
