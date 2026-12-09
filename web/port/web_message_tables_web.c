@@ -233,16 +233,15 @@ s32 WebMessageTables_Init(void) {
         return -4;
     }
 
-    /* The German and French address tables omit the special 0xFFFC ordered
-     * font message. All other NES table rows, including the 0xFFFD end marker,
-     * have a corresponding language pointer. */
+    /* The German and French address tables omit only the special 0xFFFC
+     * ordered-font row. The 0xFFFD terminal font-data row is still present. */
     if (nesEntryCount < 3U) {
         WebMessage_FreeTables();
         WebDmaMgr_FreeOverlay(codeData);
         WebMessage_ReleaseSegments();
         return -5;
     }
-    languagePointerCount = nesEntryCount - 2U;
+    languagePointerCount = nesEntryCount - 1U;
     result = WebMessage_LoadLanguagePointers(
         codeData, codeSize, WEB_MESSAGE_GER_TABLE_OFFSET, languagePointerCount,
         sGerMessageData, sGerMessageSize, &sGerMessageEntryTablePtr);
