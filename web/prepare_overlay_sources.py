@@ -15,6 +15,8 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 
 INCLUDE_RE = re.compile(
@@ -458,6 +460,12 @@ def function_name(source_path: str) -> str:
 def prepare(root: Path, output: Path, version: str) -> list[str]:
     segment_csv = root / "baseroms" / version / "segments.csv"
     segments = load_segment_info(segment_csv)
+    version_config_path = root / "baseroms" / version / "config.yml"
+    version_config_data = yaml.safe_load(version_config_path.read_text(encoding="utf-8"))
+    asset_start_offsets = {
+        item["name"]: int(item.get("start_offset") or 0)
+        for item in version_config_data.get("assets", [])
+    }
     stub_root = output / "asset_stubs"
     source_root = output / "generated_sources"
     overlay_sources = sorted((root / "src/overlays").rglob("*.c"))
@@ -486,6 +494,12 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
         asset_kind = include_matches[0].group("asset_kind")
         asset_bucket = include_matches[0].group("overlay")
         descriptor_name = asset_bucket if asset_kind == "overlays" else "code"
+        asset_config_name = f"{asset_kind}/{asset_bucket}"
+        asset_base_offset = asset_start_offsets.get(asset_config_name, 0)
+        if asset_kind == "code" and asset_config_name not in asset_start_offsets:
+            raise RuntimeError(
+                f"{asset_config_name} has no start_offset in {version_config_path}"
+            )
         xml_path = root / "assets" / "xml" / asset_kind / f"{asset_bucket}.xml"
         xml_document = ET.parse(xml_path).getroot()
         file_node = next(
@@ -629,7 +643,10 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
                     declaration_replacements.append(
                         (declaration.start(), include_end + 2, pointer_declaration)
                     )
-                offset = int(resource.attrib["Offset"], 0)
+                # XML offsets are relative to the asset collection. Code
+                # collections occupy a subrange of the single ROM "code"
+                # segment, so add the configured base offset before DMA.
+                offset = int(resource.attrib["Offset"], 0) + asset_base_offset
                 collision_name = ""
                 collision_offset = 0
                 field_offset = 0
