@@ -23,9 +23,6 @@ void osInvalICache(void* vaddr, s32 nbytes) {
     (void)nbytes;
 }
 
-void osWritebackDCacheAll(void) {
-}
-
 /* Debug output has no physical console on the web target. */
 void osSyncPrintf(const char* format, ...) {
     (void)format;
