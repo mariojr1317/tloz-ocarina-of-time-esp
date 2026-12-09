@@ -24,7 +24,6 @@ void osWritebackDCacheAll(void) {
 }
 
 /* Debug output has no physical console on the web target. */
-s32 osSyncPrintf(const char* format, ...) {
+void osSyncPrintf(const char* format, ...) {
     (void)format;
-    return 0;
 }
