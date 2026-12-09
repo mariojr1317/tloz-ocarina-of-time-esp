@@ -583,10 +583,10 @@ void Message_FindMessagePAL(PlayState* play, u16 textId) {
                 font->charTexBuf[0] = messageTableEntry->typePos;
                 messageTableEntry++;
                 nextSeg = messageTableEntry->segment;
-font->msgOffset = foundSeg - seg;
+                font->msgOffset = foundSeg - seg;
                 font->msgLength = nextSeg - foundSeg;
-                PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
-                         "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
+                PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\\n",
+                         "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\\n"),
                        textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
                 return;
             }
@@ -609,6 +609,42 @@ font->msgOffset = foundSeg - seg;
 #else
                 font->msgOffset = foundSeg - seg;
                 font->msgLength = nextSeg - foundSeg;
+#endif
+                PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\\n",
+                         "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\\n"),
+                       textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
+                return;
+            }
+            messageTableEntry++;
+            languageSegmentTable++;
+        }
+    }
+    PRINTF(T(" メッセージが,見つからなかった！！！ = %x\\n", "Message not found!!! = %x\\n"), textId);
+    messageTableEntry = sNesMessageEntryTablePtr;
+
+    if (gSaveContext.language == LANGUAGE_ENG) {
+        foundSeg = messageTableEntry->segment;
+        font->charTexBuf[0] = messageTableEntry->typePos;
+        messageTableEntry++;
+        nextSeg = messageTableEntry->segment;
+        font->msgOffset = foundSeg - seg;
+        font->msgLength = nextSeg - foundSeg;
+    } else {
+        languageSegmentTable =
+            (gSaveContext.language == LANGUAGE_GER) ? sGerMessageEntryTablePtr : sFraMessageEntryTablePtr;
+        foundSeg = *languageSegmentTable;
+        font->charTexBuf[0] = messageTableEntry->typePos;
+        languageSegmentTable++;
+        nextSeg = *languageSegmentTable;
+#if PLATFORM_WEB
+        font->msgOffset = (s32)(uintptr_t)foundSeg;
+        font->msgLength = (s32)((uintptr_t)nextSeg - (uintptr_t)foundSeg);
+#else
+        font->msgOffset = foundSeg - seg;
+        font->msgLength = nextSeg - foundSeg;
+#endif
+    }
+}
 #endif
                 PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
                          "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
