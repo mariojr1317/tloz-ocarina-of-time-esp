@@ -80,6 +80,10 @@ SOURCES=(
   src/code/sys_rumble.c
   src/audio/game/sfx.c
   src/audio/game/data.c
+  # Original game-side audio APIs; the browser keeps Audio_Update silent until
+  # the audio task/RSP backend is implemented, so rename those two functions.
+  src/audio/game/general.c
+  src/audio/game/sequence.c
   src/libu64/debug.c
 
   # Static web tables and browser platform adapters
@@ -169,6 +173,9 @@ for source in "${SOURCES[@]}"; do
   if [[ -f "$generated_source" ]]; then
     compile_source="$generated_source"
     compile_flags+=(-I"$(dirname "${ROOT}/${source}")")
+  fi
+  if [[ "$source" == "src/audio/game/general.c" ]]; then
+    compile_flags+=(-DAudio_Update=WebAudio_Original_Update -DAudio_SetSoundOutputMode=WebAudio_Original_SetSoundOutputMode)
   fi
   emcc "${compile_flags[@]}" "$compile_source" -o "$object"
 done
