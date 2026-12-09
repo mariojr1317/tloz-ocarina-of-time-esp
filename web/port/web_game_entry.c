@@ -10,6 +10,7 @@
 #include "web/port/os_thread_web.h"
 #include "web/port/os_vi_web.h"
 #include "web/port/web_game_entry.h"
+#include "web/port/web_message_tables.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -70,6 +71,12 @@ WEB_GAME_EXPORT void WebGame_Start(void) {
 
     if (WebDmaMgr_IsReady() == 0) {
         sWebGameStartupError = -1;
+        return;
+    }
+
+    /* The original message indexes and text bytes live in ROM segments. */
+    if (WebMessageTables_Init() != 0) {
+        sWebGameStartupError = -5;
         return;
     }
 
