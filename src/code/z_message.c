@@ -583,13 +583,8 @@ void Message_FindMessagePAL(PlayState* play, u16 textId) {
                 font->charTexBuf[0] = messageTableEntry->typePos;
                 messageTableEntry++;
                 nextSeg = messageTableEntry->segment;
-#if PLATFORM_WEB
-                font->msgOffset = (s32)(uintptr_t)foundSeg;
-                font->msgLength = (s32)((uintptr_t)nextSeg - (uintptr_t)foundSeg);
-#else
-                font->msgOffset = foundSeg - seg;
+font->msgOffset = foundSeg - seg;
                 font->msgLength = nextSeg - foundSeg;
-#endif
                 PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
                          "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
                        textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
@@ -608,8 +603,13 @@ void Message_FindMessagePAL(PlayState* play, u16 textId) {
                 font->charTexBuf[0] = messageTableEntry->typePos;
                 languageSegmentTable++;
                 nextSeg = *languageSegmentTable;
+#if PLATFORM_WEB
+                font->msgOffset = (s32)(uintptr_t)foundSeg;
+                font->msgLength = (s32)((uintptr_t)nextSeg - (uintptr_t)foundSeg);
+#else
                 font->msgOffset = foundSeg - seg;
                 font->msgLength = nextSeg - foundSeg;
+#endif
                 PRINTF(T(" メッセージが,見つかった！！！ = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n",
                          "Message found!!! = %x  (data=%x) (data0=%x) (data1=%x) (data2=%x) (data3=%x)\n"),
                        textId, font->msgOffset, font->msgLength, foundSeg, seg, nextSeg);
@@ -635,13 +635,18 @@ void Message_FindMessagePAL(PlayState* play, u16 textId) {
         languageSegmentTable++;
         nextSeg = *languageSegmentTable;
     }
+if (gSaveContext.language == LANGUAGE_ENG) {
+        font->msgOffset = foundSeg - seg;
+        font->msgLength = nextSeg - foundSeg;
+    } else {
 #if PLATFORM_WEB
-    font->msgOffset = (s32)(uintptr_t)foundSeg;
-    font->msgLength = (s32)((uintptr_t)nextSeg - (uintptr_t)foundSeg);
+        font->msgOffset = (s32)(uintptr_t)foundSeg;
+        font->msgLength = (s32)((uintptr_t)nextSeg - (uintptr_t)foundSeg);
 #else
-    font->msgOffset = foundSeg - seg;
-    font->msgLength = nextSeg - foundSeg;
+        font->msgOffset = foundSeg - seg;
+        font->msgLength = nextSeg - foundSeg;
 #endif
+    }
 }
 
 #endif
