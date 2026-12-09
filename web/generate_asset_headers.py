@@ -63,7 +63,7 @@ def extract_xml_texture_size_macros(xml_path: Path) -> list[tuple[str, str]]:
         fmt = texture.attrib.get("Format", "")
         width = texture.attrib.get("Width")
         height = texture.attrib.get("Height")
-        bits_match = re.search(r"(\\d+)$", fmt)
+        bits_match = re.search(r"(\d+)$", fmt)
         if not name or width is None or height is None or bits_match is None:
             continue
 
@@ -71,7 +71,7 @@ def extract_xml_texture_size_macros(xml_path: Path) -> list[tuple[str, str]]:
         pixel_count = int(width) * int(height)
         byte_size = (pixel_count * bit_count + 7) // 8
         macro_name = f"{name}_SIZE"
-        macros.append((macro_name, f"#define {macro_name} 0x{byte_size:X}U\\n"))
+        macros.append((macro_name, f"#define {macro_name} 0x{byte_size:X}U\n"))
 
     return macros
 
