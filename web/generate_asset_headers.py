@@ -10,6 +10,7 @@ import argparse
 import re
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,31 @@ def extract_unconditional_header_macros(source_header: Path) -> list[tuple[str, 
                 macros.append((name, "\n".join(block) + "\n"))
                 seen.add(name)
         index += 1
+
+    return macros
+
+
+def extract_xml_texture_size_macros(xml_path: Path) -> list[tuple[str, str]]:
+    """Derive exact texture byte sizes from the source XML descriptors."""
+    if not xml_path.is_file():
+        return []
+
+    root = ET.parse(xml_path).getroot()
+    macros: list[tuple[str, str]] = []
+    for texture in root.iter("Texture"):
+        name = texture.attrib.get("Name")
+        fmt = texture.attrib.get("Format", "")
+        width = texture.attrib.get("Width")
+        height = texture.attrib.get("Height")
+        bits_match = re.search(r"(\\d+)$", fmt)
+        if not name or width is None or height is None or bits_match is None:
+            continue
+
+        bit_count = int(bits_match.group(1))
+        pixel_count = int(width) * int(height)
+        byte_size = (pixel_count * bit_count + 7) // 8
+        macro_name = f"{name}_SIZE"
+        macros.append((macro_name, f"#define {macro_name} 0x{byte_size:X}U\\n"))
 
     return macros
 
@@ -171,6 +197,18 @@ def main() -> int:
                 if rel_dir.parts[:2] == ("assets", "textures") and source_header.is_file()
                 else []
             )
+            if rel_dir.parts[:2] == ("assets", "textures"):
+                texture_macros.extend(
+                    extract_xml_texture_size_macros(
+                        ROOT / "assets" / "xml" / "textures" / f"{file.name}.xml"
+                    )
+                )
+                seen_texture_macros: set[str] = set()
+                texture_macros = [
+                    (name, macro)
+                    for name, macro in texture_macros
+                    if not (name in seen_texture_macros or seen_texture_macros.add(name))
+                ]
             if header_path.exists():
                 continue
 
