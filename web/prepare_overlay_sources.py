@@ -462,6 +462,44 @@ def prepare(root: Path, output: Path, version: str) -> list[str]:
     segments = load_segment_info(segment_csv)
     version_config_path = root / "baseroms" / version / "config.yml"
     version_config_data = yaml.safe_load(version_config_path.read_text(encoding="utf-8"))
+
+    # The original message lookup tables live inside the ROM-backed code
+    # segment. Generate their locations from this version's own config and
+    # segment order so the browser adapter does not hardcode a different ROM.
+    code_index, code_vram = segments["code"]
+    message_tables = {
+        "NES": ("nes_message_data_static", "sNesMessageEntryTable"),
+        "GER": ("ger_message_data_static", "sGerMessageEntryTable"),
+        "FRA": ("fra_message_data_static", "sFraMessageEntryTable"),
+        "STAFF": ("staff_message_data_static", "sStaffMessageEntryTable"),
+    }
+    variables = version_config_data.get("variables", {})
+    config_lines = [
+        "#ifndef WEB_MESSAGE_CONFIG_H",
+        "#define WEB_MESSAGE_CONFIG_H",
+        "",
+        f"#define WEB_MESSAGE_CODE_DMA_INDEX {code_index}U",
+    ]
+    for language, (segment_name, table_symbol) in message_tables.items():
+        if segment_name not in segments:
+            raise RuntimeError(f"{segment_name} is missing from {segment_csv}")
+        if table_symbol not in variables:
+            raise RuntimeError(f"{table_symbol} is missing from {version_config_path}")
+        segment_index, _ = segments[segment_name]
+        table_address = int(variables[table_symbol])
+        table_offset = table_address - code_vram
+        if table_offset < 0:
+            raise RuntimeError(f"{table_symbol} is below the code segment VRAM base")
+        config_lines.extend([
+            f"#define WEB_MESSAGE_{language}_DMA_INDEX {segment_index}U",
+            f"#define WEB_MESSAGE_{language}_TABLE_OFFSET 0x{table_offset:X}U",
+        ])
+    config_lines += ["", "#endif", ""]
+    generated_headers = output / "generated_headers"
+    generated_headers.mkdir(parents=True, exist_ok=True)
+    (generated_headers / "web_message_config.h").write_text(
+        "\\n".join(config_lines), encoding="utf-8"
+    )
     asset_start_offsets = {
         item["name"]: int(item.get("start_offset") or 0)
         for item in version_config_data.get("assets", [])
