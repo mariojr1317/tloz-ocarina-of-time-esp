@@ -84,8 +84,7 @@ s32 Object_LoadPersistent(ObjectContext* objectCtx, s16 objectId) {
            "this->num < OBJECT_EXCHANGE_BANK_MAX && (this->status[this->num].Segment + size) < this->endSegment",
            "../z_scene.c", 142);
 
-    DMA_REQUEST_SYNC(objectCtx->slots[objectCtx->numEntries].segment, vromStart, size,
-                     "../z_scene.c", 145);
+    DMA_REQUEST_SYNC(objectCtx->slots[objectCtx->numEntries].segment, vromStart, size, "../z_scene.c", 145);
 
     if (objectCtx->numEntries < (ARRAY_COUNT(objectCtx->slots) - 1)) {
         objectCtx->slots[objectCtx->numEntries + 1].segment =
@@ -178,11 +177,10 @@ void Object_UpdateEntries(ObjectContext* objectCtx) {
                     }
                     size = (u32)(vromEnd - vromStart);
 
-                    PRINTF("OBJECT EXCHANGE BANK-%2d SIZE %8.3fK SEG=%08x\n", i, size / 1024.0f,
-                           entry->segment);
+                    PRINTF("OBJECT EXCHANGE BANK-%2d SIZE %8.3fK SEG=%08x\n", i, size / 1024.0f, entry->segment);
 
-                    DMA_REQUEST_ASYNC(&entry->dmaRequest, entry->segment, vromStart, size, 0, &entry->loadQueue,
-                                      NULL, "../z_scene.c", 266);
+                    DMA_REQUEST_ASYNC(&entry->dmaRequest, entry->segment, vromStart, size, 0, &entry->loadQueue, NULL,
+                                      "../z_scene.c", 266);
                 }
             } else if (osRecvMesg(&entry->loadQueue, NULL, OS_MESG_NOBLOCK) == 0) {
                 entry->id = -entry->id; // Object now loaded
@@ -240,8 +238,7 @@ void Object_ReloadAll(ObjectContext* objectCtx) {
             continue;
         }
         size = (u32)(vromEnd - vromStart);
-        PRINTF("OBJECT[%d] SIZE %fK SEG=%x\n", objectCtx->slots[i].id, size / 1024.0f,
-               objectCtx->slots[i].segment);
+        PRINTF("OBJECT[%d] SIZE %fK SEG=%x\n", objectCtx->slots[i].id, size / 1024.0f, objectCtx->slots[i].segment);
         PRINTF("num=%d adrs=%x end=%x\n", objectCtx->numEntries, (uintptr_t)objectCtx->slots[i].segment + size,
                objectCtx->spaceEnd);
         DMA_REQUEST_SYNC(objectCtx->slots[i].segment, vromStart, size, "../z_scene.c", 342);

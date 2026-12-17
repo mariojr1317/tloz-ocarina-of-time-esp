@@ -58,9 +58,8 @@ void Interface_Init(PlayState* play) {
 
     ASSERT(interfaceCtx->parameterSegment != NULL, "parameter->parameterSegment != NULL", "../z_construct.c", 161);
 #if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
-    DMA_REQUEST_SYNC(interfaceCtx->parameterSegment,
-                     WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_parameter_static), parameterSize,
-                     "../z_construct.c", 162);
+    DMA_REQUEST_SYNC(interfaceCtx->parameterSegment, WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_parameter_static),
+                     parameterSize, "../z_construct.c", 162);
 #else
     DMA_REQUEST_SYNC(interfaceCtx->parameterSegment, (uintptr_t)_parameter_staticSegmentRomStart, parameterSize,
                      "../z_construct.c", 162);
@@ -116,8 +115,8 @@ void Interface_Init(PlayState* play) {
 
 #if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
     DMA_REQUEST_SYNC(interfaceCtx->doActionSegment + 2 * DO_ACTION_TEX_SIZE,
-                     WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_do_action_static) + doActionOffset,
-                     DO_ACTION_TEX_SIZE, "../z_construct.c", 178);
+                     WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_do_action_static) + doActionOffset, DO_ACTION_TEX_SIZE,
+                     "../z_construct.c", 178);
 #else
     DMA_REQUEST_SYNC(interfaceCtx->doActionSegment + 2 * DO_ACTION_TEX_SIZE,
                      (uintptr_t)_do_action_staticSegmentRomStart + doActionOffset, DO_ACTION_TEX_SIZE,
