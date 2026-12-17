@@ -5,6 +5,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Check format
@@ -31,3 +34,14 @@ jobs:
             src/code/z_scene.c
             src/code/z_actor.c
           if-no-files-found: warn
+
+      - name: Commit formatter fixes on main
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/code/z_construct.c src/code/z_scene.c src/code/z_actor.c
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply official formatting to browser port source"
+            git push origin HEAD:main
+          fi
