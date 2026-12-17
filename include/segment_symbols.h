@@ -681,7 +681,7 @@ DECLARE_ROM_SEGMENT(testroom_room_2)
 DECLARE_ROM_SEGMENT(testroom_room_3)
 DECLARE_ROM_SEGMENT(testroom_room_4)
 
-#if PLATFORM_WEB
+#if PLATFORM_WEB && defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
 #include "web/port/web_segment_symbols.h"
 #endif
 
