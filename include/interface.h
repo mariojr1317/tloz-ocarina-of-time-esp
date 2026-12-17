@@ -4,11 +4,14 @@
 #include "ultra64.h"
 #include "dma.h"
 #include "view.h"
+#include "romfile.h"
 
 struct PlayState;
 
+#if !defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
 extern u8 _icon_item_staticSegmentRomStart[];
 extern u8 _icon_item_24_staticSegmentRomStart[];
+#endif
 
 // An "item icon" (gItemIcon*Tex) is 32x32 rgba32
 #define ITEM_ICON_WIDTH 32
@@ -20,7 +23,12 @@ extern u8 _icon_item_24_staticSegmentRomStart[];
  *
  * @param itemId An ItemId value in the range `ITEM_DEKU_STICK`..`ITEM_FISHING_POLE`
  */
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+#define GET_ITEM_ICON_VROM(itemId) \
+    (WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX(icon_item_static)) + ((itemId) * ITEM_ICON_SIZE))
+#else
 #define GET_ITEM_ICON_VROM(itemId) ((uintptr_t)_icon_item_staticSegmentRomStart + ((itemId)*ITEM_ICON_SIZE))
+#endif
 
 // A "quest icon" (gQuestIcon*Tex) is 24x24 rgba32
 #define QUEST_ICON_WIDTH 24
@@ -32,8 +40,14 @@ extern u8 _icon_item_24_staticSegmentRomStart[];
  *
  * @param itemId An ItemId value in the range `ITEM_MEDALLION_FOREST`..`ITEM_MAGIC_JAR_BIG`
  */
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+#define GET_QUEST_ICON_VROM(itemId) \
+    (WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX(icon_item_24_static)) + \
+     (((itemId) - ITEM_MEDALLION_FOREST) * QUEST_ICON_SIZE))
+#else
 #define GET_QUEST_ICON_VROM(itemId) \
     ((uintptr_t)_icon_item_24_staticSegmentRomStart + (((itemId)-ITEM_MEDALLION_FOREST) * QUEST_ICON_SIZE))
+#endif
 
 typedef enum DoAction {
     /* 0x00 */ DO_ACTION_ATTACK,
