@@ -8,10 +8,20 @@
 #include "translation.h"
 #include "play_state.h"
 
+#if PLATFORM_WEB
+/*
+ * Browser builds compile both overlays into the same WebAssembly module.
+ * Their C function addresses are already relocated by wasm-ld, so no MIPS
+ * overlay image or RAM relocation is needed.
+ */
+#define KALEIDO_OVERLAY(name, nameString) \
+    { NULL, ROM_FILE_UNSET, NULL, NULL, 0, nameString }
+#else
 #define KALEIDO_OVERLAY(name, nameString)                                                              \
     {                                                                                                  \
         NULL, ROM_FILE(ovl_##name), _ovl_##name##SegmentStart, _ovl_##name##SegmentEnd, 0, nameString, \
     }
+#endif
 
 KaleidoMgrOverlay gKaleidoMgrOverlayTable[] = {
     KALEIDO_OVERLAY(kaleido_scope, "kaleido_scope"),
@@ -23,6 +33,12 @@ KaleidoMgrOverlay* gKaleidoMgrCurOvl = NULL;
 u8 gBossMarkState = 0;
 
 void KaleidoManager_LoadOvl(KaleidoMgrOverlay* ovl) {
+#if PLATFORM_WEB
+    /* Overlay C sources are part of the static WebAssembly image already. */
+    ovl->loadedRamAddr = NULL;
+    ovl->offset = 0;
+    gKaleidoMgrCurOvl = ovl;
+#else
     LOG_UTILS_CHECK_NULL_POINTER("KaleidoArea_allocp", sKaleidoAreaPtr, "../z_kaleido_manager.c", 99);
 
     ovl->loadedRamAddr = sKaleidoAreaPtr;
@@ -36,6 +52,7 @@ void KaleidoManager_LoadOvl(KaleidoMgrOverlay* ovl) {
 
     ovl->offset = (uintptr_t)ovl->loadedRamAddr - (uintptr_t)ovl->vramStart;
     gKaleidoMgrCurOvl = ovl;
+#endif
 }
 
 void KaleidoManager_ClearOvl(KaleidoMgrOverlay* ovl) {
@@ -48,6 +65,12 @@ void KaleidoManager_ClearOvl(KaleidoMgrOverlay* ovl) {
 }
 
 void KaleidoManager_Init(PlayState* play) {
+#if PLATFORM_WEB
+    (void)play;
+    sKaleidoAreaPtr = NULL;
+    gKaleidoMgrCurOvl = NULL;
+#else
+
     s32 largestSize = 0;
     s32 size;
     u32 i;
@@ -72,6 +95,7 @@ void KaleidoManager_Init(PlayState* play) {
     PRINTF_RST();
 
     gKaleidoMgrCurOvl = NULL;
+#endif
 }
 
 void KaleidoManager_Destroy(void) {
@@ -85,6 +109,10 @@ void KaleidoManager_Destroy(void) {
 
 // NOTE: this function looks messed up and probably doesn't work how it was intended to
 void* KaleidoManager_GetRamAddr(void* vram) {
+#if PLATFORM_WEB
+    /* Function pointers are native WebAssembly addresses in this build. */
+    return vram;
+#else
     KaleidoMgrOverlay* iter = gKaleidoMgrCurOvl;
     KaleidoMgrOverlay* ovl = iter;
 
@@ -112,4 +140,5 @@ KaleidoManager_GetRamAddr_end:
     }
 
     return (void*)((uintptr_t)vram + ovl->offset);
+#endif
 }
