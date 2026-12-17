@@ -48,7 +48,8 @@ void Interface_Init(PlayState* play) {
     parameterSize = (u32)(WebDmaMgr_GetVromEnd(WEB_ROMFILE_INDEX_parameter_static) -
                           WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_parameter_static));
 #else
-    parameterSize = (uintptr_t)WEB_ROM_SEGMENT_END(parameter_static) - (uintptr_t)WEB_ROM_SEGMENT_START(parameter_static);
+    parameterSize =
+        (uintptr_t)WEB_ROM_SEGMENT_END(parameter_static) - (uintptr_t)WEB_ROM_SEGMENT_START(parameter_static);
 #endif
 
     PRINTF(T("常駐ＰＡＲＡＭＥＴＥＲセグメント=%x\n", "Permanent PARAMETER Segment = %x\n"), parameterSize);
