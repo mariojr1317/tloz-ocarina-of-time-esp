@@ -2230,8 +2230,8 @@ void Interface_LoadActionLabelB(PlayState* play, u16 action) {
 
     osCreateMesgQueue(&interfaceCtx->loadQueue, &interfaceCtx->loadMsg, 1);
     DMA_REQUEST_ASYNC(&interfaceCtx->dmaRequest_160, interfaceCtx->doActionSegment + DO_ACTION_TEX_SIZE,
-                      (uintptr_t)WEB_ROM_SEGMENT_START(do_action_static) + (action * DO_ACTION_TEX_SIZE), DO_ACTION_TEX_SIZE,
-                      0, &interfaceCtx->loadQueue, NULL, "../z_parameter.c", 2228);
+                      (uintptr_t)WEB_ROM_SEGMENT_START(do_action_static) + (action * DO_ACTION_TEX_SIZE),
+                      DO_ACTION_TEX_SIZE, 0, &interfaceCtx->loadQueue, NULL, "../z_parameter.c", 2228);
     osRecvMesg(&interfaceCtx->loadQueue, NULL, OS_MESG_BLOCK);
 
     interfaceCtx->unk_1FA = true;

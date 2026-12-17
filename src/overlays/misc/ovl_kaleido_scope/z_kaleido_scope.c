@@ -3731,7 +3731,8 @@ void KaleidoScope_Update(PlayState* play) {
             size1 = Player_InitPauseDrawData(play, pauseCtx->playerSegment, &pauseCtx->playerSkelAnime);
             PRINTF(T("プレイヤー size1＝%x\n", "Player size1=%x\n"), size1);
 
-            size0 = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_static);
+            size0 =
+                (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_static);
             pauseCtx->iconItemSegment = (void*)ALIGN16((uintptr_t)pauseCtx->playerSegment + size1);
 
             PRINTF("icon_item size0=%x\n", size0);
@@ -3749,7 +3750,8 @@ void KaleidoScope_Update(PlayState* play) {
 
             pauseCtx->iconItem24Segment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemSegment + size0);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_24_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_24_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_24_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_24_static);
             PRINTF("icon_item24 size=%x\n", size);
             DMA_REQUEST_SYNC(pauseCtx->iconItem24Segment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_24_static), size,
                              "../z_kaleido_scope_PAL.c", 3675);
@@ -3779,8 +3781,9 @@ void KaleidoScope_Update(PlayState* play) {
                     size2 = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_dungeon_static) -
                             (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_dungeon_static);
                     PRINTF("icon_item_dungeon dungeon-size2=%x\n", size2);
-                    DMA_REQUEST_SYNC(pauseCtx->iconItemAltSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_dungeon_static),
-                                     size2, "../z_kaleido_scope_PAL.c", 3712);
+                    DMA_REQUEST_SYNC(pauseCtx->iconItemAltSegment,
+                                     (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_dungeon_static), size2,
+                                     "../z_kaleido_scope_PAL.c", 3712);
 
                     interfaceCtx->mapPalette[28] = 6;
                     interfaceCtx->mapPalette[29] = 99;
@@ -3792,8 +3795,9 @@ void KaleidoScope_Update(PlayState* play) {
                     size2 = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_field_static) -
                             (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_field_static);
                     PRINTF("icon_item_field field-size2=%x\n", size2);
-                    DMA_REQUEST_SYNC(pauseCtx->iconItemAltSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_field_static),
-                                     size2, "../z_kaleido_scope_PAL.c", 3726);
+                    DMA_REQUEST_SYNC(pauseCtx->iconItemAltSegment,
+                                     (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_field_static), size2,
+                                     "../z_kaleido_scope_PAL.c", 3726);
                     break;
             }
 
@@ -3801,32 +3805,37 @@ void KaleidoScope_Update(PlayState* play) {
 
 #if OOT_NTSC
             if (gSaveContext.language == LANGUAGE_JPN) {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_jpn_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_jpn_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static);
                 PRINTF("icon_item_jpn dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static), size,
-                                 "../z_kaleido_scope_PAL.c", UNK_LINE);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static),
+                                 size, "../z_kaleido_scope_PAL.c", UNK_LINE);
             } else {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static), size,
-                                 "../z_kaleido_scope_PAL.c", UNK_LINE);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static),
+                                 size, "../z_kaleido_scope_PAL.c", UNK_LINE);
             }
 #else
             if (gSaveContext.language == LANGUAGE_ENG) {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static), size,
-                                 "../z_kaleido_scope_PAL.c", 3739);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static),
+                                 size, "../z_kaleido_scope_PAL.c", 3739);
             } else if (gSaveContext.language == LANGUAGE_GER) {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_ger_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_ger_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static), size,
-                                 "../z_kaleido_scope_PAL.c", 3746);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static),
+                                 size, "../z_kaleido_scope_PAL.c", 3746);
             } else {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_fra_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_fra_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static), size,
-                                 "../z_kaleido_scope_PAL.c", 3753);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static),
+                                 size, "../z_kaleido_scope_PAL.c", 3753);
             }
 #endif
 
@@ -4378,13 +4387,15 @@ void KaleidoScope_Update(PlayState* play) {
 
             //! @bug messed up alignment, should match `ALIGN64`
             pauseCtx->iconItemSegment = (void*)(((uintptr_t)play->objectCtx.spaceStart + 0x30) & ~0x3F);
-            size0 = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_static);
+            size0 =
+                (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_static);
             PRINTF("icon_item size0=%x\n", size0);
             DMA_REQUEST_SYNC(pauseCtx->iconItemSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_static), size0,
                              "../z_kaleido_scope_PAL.c", 4356);
 
             pauseCtx->iconItem24Segment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemSegment + size0);
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_24_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_24_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_24_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_24_static);
             PRINTF("icon_item24 size=%x\n", size);
             DMA_REQUEST_SYNC(pauseCtx->iconItem24Segment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_24_static), size,
                              "../z_kaleido_scope_PAL.c", 4363);
@@ -4393,39 +4404,44 @@ void KaleidoScope_Update(PlayState* play) {
             size2 = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_gameover_static) -
                     (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_gameover_static);
             PRINTF("icon_item_dungeon gameover-size2=%x\n", size2);
-            DMA_REQUEST_SYNC(pauseCtx->iconItemAltSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_gameover_static), size2,
-                             "../z_kaleido_scope_PAL.c", 4370);
+            DMA_REQUEST_SYNC(pauseCtx->iconItemAltSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_gameover_static),
+                             size2, "../z_kaleido_scope_PAL.c", 4370);
 
             pauseCtx->iconItemLangSegment = (void*)ALIGN16((uintptr_t)pauseCtx->iconItemAltSegment + size2);
 
 #if OOT_NTSC
             if (gSaveContext.language == LANGUAGE_JPN) {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_jpn_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_jpn_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static);
                 PRINTF("icon_item_jpn dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static), size,
-                                 "../z_kaleido_scope_PAL.c", UNK_LINE);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_jpn_static),
+                                 size, "../z_kaleido_scope_PAL.c", UNK_LINE);
             } else {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static), size,
-                                 "../z_kaleido_scope_PAL.c", UNK_LINE);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static),
+                                 size, "../z_kaleido_scope_PAL.c", UNK_LINE);
             }
 #else
             if (gSaveContext.language == LANGUAGE_ENG) {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_nes_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static), size,
-                                 "../z_kaleido_scope_PAL.c", 4379);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_nes_static),
+                                 size, "../z_kaleido_scope_PAL.c", 4379);
             } else if (gSaveContext.language == LANGUAGE_GER) {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_ger_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_ger_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static), size,
-                                 "../z_kaleido_scope_PAL.c", 4386);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_ger_static),
+                                 size, "../z_kaleido_scope_PAL.c", 4386);
             } else {
-                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_fra_static) - (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static);
+                size = (uintptr_t)WEB_ROM_SEGMENT_END(icon_item_fra_static) -
+                       (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static);
                 PRINTF("icon_item_dungeon dungeon-size=%x\n", size);
-                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static), size,
-                                 "../z_kaleido_scope_PAL.c", 4393);
+                DMA_REQUEST_SYNC(pauseCtx->iconItemLangSegment, (uintptr_t)WEB_ROM_SEGMENT_START(icon_item_fra_static),
+                                 size, "../z_kaleido_scope_PAL.c", 4393);
             }
 #endif
 

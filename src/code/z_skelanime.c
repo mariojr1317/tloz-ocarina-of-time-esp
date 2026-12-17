@@ -880,9 +880,9 @@ AnimTask* AnimTaskQueue_NewTask(AnimTaskQueue* animTaskQueue, s32 type) {
 #define LINK_ANIMATION_OFFSET(addr, offset) \
     (((uintptr_t)WEB_ROM_SEGMENT_START(link_animetion)) + SEGMENT_OFFSET(addr) + (offset))
 #else
-#define LINK_ANIMATION_OFFSET(addr, offset)                                                                         \
-    (((uintptr_t)WEB_ROM_SEGMENT_START(link_animetion)) + ((uintptr_t)(addr)) - ((uintptr_t)_link_animetionSegmentStart) + \
-     (offset))
+#define LINK_ANIMATION_OFFSET(addr, offset)                                     \
+    (((uintptr_t)WEB_ROM_SEGMENT_START(link_animetion)) + ((uintptr_t)(addr)) - \
+     ((uintptr_t)_link_animetionSegmentStart) + (offset))
 #endif
 
 /**

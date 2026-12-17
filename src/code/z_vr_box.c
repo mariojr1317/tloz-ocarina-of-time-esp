@@ -555,17 +555,19 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_SP1a_static), size,
                              "../z_vr_box.c", 1129);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_SP1a_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_SP1a_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_SP1a_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_SP1a_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1132);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1133);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_SP1a_pal_static), size, "../z_vr_box.c",
-                             1134);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_SP1a_pal_static), size,
+                             "../z_vr_box.c", 1134);
             skyboxCtx->rot.y = 0.8f;
             break;
 
         case SKYBOX_OVERCAST_SUNSET:
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_cloud2_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_static);
+            size =
+                (uintptr_t)WEB_ROM_SEGMENT_END(vr_cloud2_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_static);
             skyboxCtx->staticSegments[0] = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1155);
             ASSERT(skyboxCtx->staticSegments[0] != NULL, "vr_box->vr_box_staticSegment[0] != NULL", "../z_vr_box.c",
                    1156);
@@ -580,14 +582,15 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[1], (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_static), size,
                              "../z_vr_box.c", 1166);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_cloud2_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_cloud2_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size * 2, "../z_vr_box.c", 1170);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1171);
 
             DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_pal_static), size,
                              "../z_vr_box.c", 1173);
-            DMA_REQUEST_SYNC((u8*)skyboxCtx->palettes + size, (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_pal_static), size,
-                             "../z_vr_box.c", 1175);
+            DMA_REQUEST_SYNC((u8*)skyboxCtx->palettes + size, (uintptr_t)WEB_ROM_SEGMENT_START(vr_cloud2_pal_static),
+                             size, "../z_vr_box.c", 1175);
             break;
 
         case SKYBOX_MARKET_ADULT:
@@ -601,14 +604,15 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_RUVR_static), size,
                              "../z_vr_box.c", 1184);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_RUVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_RUVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_RUVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_RUVR_pal_static);
             PRINTF("ＳＩＺＥ = %d\n", size);
 
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1188);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1189);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_RUVR_pal_static), size, "../z_vr_box.c",
-                             1190);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_RUVR_pal_static), size,
+                             "../z_vr_box.c", 1190);
             break;
 
         case SKYBOX_CUTSCENE_MAP:
@@ -628,14 +632,15 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[1], (uintptr_t)WEB_ROM_SEGMENT_START(vr_holy1_static), size,
                              "../z_vr_box.c", 1207);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_holy0_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_holy0_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_holy0_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_holy0_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size * 2, "../z_vr_box.c", 1211);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1212);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_holy0_pal_static), size, "../z_vr_box.c",
-                             1214);
-            DMA_REQUEST_SYNC((u8*)skyboxCtx->palettes + size, (uintptr_t)WEB_ROM_SEGMENT_START(vr_holy1_pal_static), size,
-                             "../z_vr_box.c", 1216);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_holy0_pal_static), size,
+                             "../z_vr_box.c", 1214);
+            DMA_REQUEST_SYNC((u8*)skyboxCtx->palettes + size, (uintptr_t)WEB_ROM_SEGMENT_START(vr_holy1_pal_static),
+                             size, "../z_vr_box.c", 1216);
             break;
 
         case SKYBOX_HOUSE_LINK:
@@ -649,12 +654,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_LHVR_static), size,
                              "../z_vr_box.c", 1228);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_LHVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_LHVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_LHVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_LHVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1231);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1232);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_LHVR_pal_static), size, "../z_vr_box.c",
-                             1233);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_LHVR_pal_static), size,
+                             "../z_vr_box.c", 1233);
             break;
 
         case SKYBOX_MARKET_CHILD_DAY:
@@ -668,12 +674,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_MDVR_static), size,
                              "../z_vr_box.c", 1259);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_MDVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_MDVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_MDVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_MDVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1262);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1263);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_MDVR_pal_static), size, "../z_vr_box.c",
-                             1264);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_MDVR_pal_static), size,
+                             "../z_vr_box.c", 1264);
             break;
 
         case SKYBOX_MARKET_CHILD_NIGHT:
@@ -687,14 +694,15 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_MNVR_static), size,
                              "../z_vr_box.c", 1273);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_MNVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_MNVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_MNVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_MNVR_pal_static);
             PRINTF("ＳＩＺＥ = %d\n", size);
 
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1277);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1278);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_MNVR_pal_static), size, "../z_vr_box.c",
-                             1279);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_MNVR_pal_static), size,
+                             "../z_vr_box.c", 1279);
             break;
 
         case SKYBOX_HAPPY_MASK_SHOP:
@@ -708,12 +716,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_FCVR_static), size,
                              "../z_vr_box.c", 1288);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_FCVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_FCVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_FCVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_FCVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1291);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1292);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_FCVR_pal_static), size, "../z_vr_box.c",
-                             1293);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_FCVR_pal_static), size,
+                             "../z_vr_box.c", 1293);
             skyboxCtx->rot.y = 0.8f;
             break;
 
@@ -728,12 +737,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_KHVR_static), size,
                              "../z_vr_box.c", 1303);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KHVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_KHVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KHVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_KHVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1306);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1307);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KHVR_pal_static), size, "../z_vr_box.c",
-                             1308);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KHVR_pal_static), size,
+                             "../z_vr_box.c", 1308);
             break;
 
         case SKYBOX_HOUSE_OF_TWINS:
@@ -747,12 +757,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_K3VR_static), size,
                              "../z_vr_box.c", 1333);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_K3VR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_K3VR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_K3VR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_K3VR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1336);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1337);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_K3VR_pal_static), size, "../z_vr_box.c",
-                             1338);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_K3VR_pal_static), size,
+                             "../z_vr_box.c", 1338);
             break;
 
         case SKYBOX_STABLES:
@@ -766,12 +777,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_MLVR_static), size,
                              "../z_vr_box.c", 1347);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_MLVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_MLVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_MLVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_MLVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1350);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1351);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_MLVR_pal_static), size, "../z_vr_box.c",
-                             1352);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_MLVR_pal_static), size,
+                             "../z_vr_box.c", 1352);
             break;
 
         case SKYBOX_HOUSE_KAKARIKO:
@@ -785,12 +797,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_KKRVR_static), size,
                              "../z_vr_box.c", 1361);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KKRVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_KKRVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KKRVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_KKRVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1364);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1365);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KKRVR_pal_static), size, "../z_vr_box.c",
-                             1366);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KKRVR_pal_static), size,
+                             "../z_vr_box.c", 1366);
             break;
 
         case SKYBOX_KOKIRI_SHOP:
@@ -804,12 +817,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_KSVR_static), size,
                              "../z_vr_box.c", 1375);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KSVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_KSVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KSVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_KSVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1378);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1379);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KSVR_pal_static), size, "../z_vr_box.c",
-                             1380);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KSVR_pal_static), size,
+                             "../z_vr_box.c", 1380);
             skyboxCtx->rot.y = 0.8f;
             break;
 
@@ -824,12 +838,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_GLVR_static), size,
                              "../z_vr_box.c", 1407);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_GLVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_GLVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_GLVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_GLVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1410);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1411);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_GLVR_pal_static), size, "../z_vr_box.c",
-                             1412);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_GLVR_pal_static), size,
+                             "../z_vr_box.c", 1412);
             skyboxCtx->rot.y = 0.8f;
             break;
 
@@ -844,12 +859,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_ZRVR_static), size,
                              "../z_vr_box.c", 1422);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_ZRVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_ZRVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_ZRVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_ZRVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1425);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1426);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_ZRVR_pal_static), size, "../z_vr_box.c",
-                             1427);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_ZRVR_pal_static), size,
+                             "../z_vr_box.c", 1427);
             skyboxCtx->rot.y = 0.8f;
             break;
 
@@ -864,12 +880,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_DGVR_static), size,
                              "../z_vr_box.c", 1453);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_DGVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_DGVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_DGVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_DGVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1456);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1457);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_DGVR_pal_static), size, "../z_vr_box.c",
-                             1458);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_DGVR_pal_static), size,
+                             "../z_vr_box.c", 1458);
             skyboxCtx->rot.y = 0.8f;
             break;
 
@@ -884,12 +901,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_ALVR_static), size,
                              "../z_vr_box.c", 1468);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_ALVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_ALVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_ALVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_ALVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1471);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1472);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_ALVR_pal_static), size, "../z_vr_box.c",
-                             1473);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_ALVR_pal_static), size,
+                             "../z_vr_box.c", 1473);
             skyboxCtx->rot.y = 0.8f;
             break;
 
@@ -904,12 +922,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_NSVR_static), size,
                              "../z_vr_box.c", 1483);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_NSVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_NSVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_NSVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_NSVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1486);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1487);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_NSVR_pal_static), size, "../z_vr_box.c",
-                             1488);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_NSVR_pal_static), size,
+                             "../z_vr_box.c", 1488);
             skyboxCtx->rot.y = 0.8f;
             break;
 
@@ -924,12 +943,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_IPVR_static), size,
                              "../z_vr_box.c", 1514);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_IPVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_IPVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_IPVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_IPVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1517);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1518);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_IPVR_pal_static), size, "../z_vr_box.c",
-                             1519);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_IPVR_pal_static), size,
+                             "../z_vr_box.c", 1519);
             break;
 
         case SKYBOX_HOUSE_IMPA:
@@ -943,12 +963,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_LBVR_static), size,
                              "../z_vr_box.c", 1528);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_LBVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_LBVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_LBVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_LBVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1531);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1532);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_LBVR_pal_static), size, "../z_vr_box.c",
-                             1533);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_LBVR_pal_static), size,
+                             "../z_vr_box.c", 1533);
             break;
 
         case SKYBOX_TENT:
@@ -962,12 +983,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_TTVR_static), size,
                              "../z_vr_box.c", 1542);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_TTVR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_TTVR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_TTVR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_TTVR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1545);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1546);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_TTVR_pal_static), size, "../z_vr_box.c",
-                             1547);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_TTVR_pal_static), size,
+                             "../z_vr_box.c", 1547);
             break;
 
         case SKYBOX_HOUSE_MIDO:
@@ -981,12 +1003,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_K4VR_static), size,
                              "../z_vr_box.c", 1562);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_K4VR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_K4VR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_K4VR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_K4VR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1565);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1566);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_K4VR_pal_static), size, "../z_vr_box.c",
-                             1567);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_K4VR_pal_static), size,
+                             "../z_vr_box.c", 1567);
             break;
 
         case SKYBOX_HOUSE_SARIA:
@@ -1000,12 +1023,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_K5VR_static), size,
                              "../z_vr_box.c", 1576);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_K5VR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_K5VR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_K5VR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_K5VR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1579);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1580);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_K5VR_pal_static), size, "../z_vr_box.c",
-                             1581);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_K5VR_pal_static), size,
+                             "../z_vr_box.c", 1581);
             break;
 
         case SKYBOX_HOUSE_ALLEY:
@@ -1019,12 +1043,13 @@ void Skybox_Setup(PlayState* play, SkyboxContext* skyboxCtx, s16 skyboxId) {
             DMA_REQUEST_SYNC(skyboxCtx->staticSegments[0], (uintptr_t)WEB_ROM_SEGMENT_START(vr_KR3VR_static), size,
                              "../z_vr_box.c", 1590);
 
-            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KR3VR_pal_static) - (uintptr_t)WEB_ROM_SEGMENT_START(vr_KR3VR_pal_static);
+            size = (uintptr_t)WEB_ROM_SEGMENT_END(vr_KR3VR_pal_static) -
+                   (uintptr_t)WEB_ROM_SEGMENT_START(vr_KR3VR_pal_static);
             skyboxCtx->palettes = GAME_STATE_ALLOC(&play->state, size, "../z_vr_box.c", 1593);
             ASSERT(skyboxCtx->palettes != NULL, "vr_box->vr_box_staticSegment[2] != NULL", "../z_vr_box.c", 1594);
 
-            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KR3VR_pal_static), size, "../z_vr_box.c",
-                             1595);
+            DMA_REQUEST_SYNC(skyboxCtx->palettes, (uintptr_t)WEB_ROM_SEGMENT_START(vr_KR3VR_pal_static), size,
+                             "../z_vr_box.c", 1595);
             break;
 
         case SKYBOX_UNSET_27:

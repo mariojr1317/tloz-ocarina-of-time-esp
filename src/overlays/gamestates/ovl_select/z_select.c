@@ -736,7 +736,8 @@ void MapSelect_Init(GameState* thisx) {
         u32 size = (uintptr_t)WEB_ROM_SEGMENT_END(z_select_static) - (uintptr_t)WEB_ROM_SEGMENT_START(z_select_static);
 
         this->staticSegment = GAME_STATE_ALLOC(&this->state, size, "../z_select.c", 1114);
-        DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)WEB_ROM_SEGMENT_START(z_select_static), size, "../z_select.c", 1115);
+        DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)WEB_ROM_SEGMENT_START(z_select_static), size, "../z_select.c",
+                         1115);
     }
 
     gSaveContext.save.cutsceneIndex = CS_INDEX_DAY;

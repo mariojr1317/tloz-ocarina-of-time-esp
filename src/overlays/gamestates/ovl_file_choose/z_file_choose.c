@@ -2352,13 +2352,14 @@ void FileSelect_Init(GameState* thisx) {
 
     this->staticSegment = GAME_STATE_ALLOC(&this->state, size, "../z_file_choose.c", 3392);
     ASSERT(this->staticSegment != NULL, "this->staticSegment != NULL", "../z_file_choose.c", 3393);
-    DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)WEB_ROM_SEGMENT_START(title_static), size, "../z_file_choose.c", 3394);
+    DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)WEB_ROM_SEGMENT_START(title_static), size, "../z_file_choose.c",
+                     3394);
 
     size = (uintptr_t)WEB_ROM_SEGMENT_END(parameter_static) - (uintptr_t)WEB_ROM_SEGMENT_START(parameter_static);
     this->parameterSegment = GAME_STATE_ALLOC(&this->state, size, "../z_file_choose.c", 3398);
     ASSERT(this->parameterSegment != NULL, "this->parameterSegment != NULL", "../z_file_choose.c", 3399);
-    DMA_REQUEST_SYNC(this->parameterSegment, (uintptr_t)WEB_ROM_SEGMENT_START(parameter_static), size, "../z_file_choose.c",
-                     3400);
+    DMA_REQUEST_SYNC(this->parameterSegment, (uintptr_t)WEB_ROM_SEGMENT_START(parameter_static), size,
+                     "../z_file_choose.c", 3400);
 
 #if OOT_PAL_N64
     size = gObjectTable[OBJECT_MAG].vromEnd - gObjectTable[OBJECT_MAG].vromStart;
