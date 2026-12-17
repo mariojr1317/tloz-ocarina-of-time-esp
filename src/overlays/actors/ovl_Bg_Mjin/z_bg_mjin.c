@@ -22,11 +22,6 @@
 #include "assets/objects/object_mjin_flame/object_mjin_flame.h"
 #include "assets/objects/object_mjin_flash/object_mjin_flash.h"
 #include "assets/objects/object_mjin_oka/object_mjin_oka.h"
-#if PLATFORM_WEB
-/* This is the original segmented base address for resource segment 6. */
-#undef D_06000000
-#define D_06000000 ((u64*)(uintptr_t)0x06000000U)
-#endif
 
 #define FLAGS ACTOR_FLAG_UPDATE_CULLING_DISABLED
 
@@ -51,6 +46,12 @@ ActorProfile Bg_Mjin_Profile = {
 };
 
 extern u64 D_06000000[];
+
+#if PLATFORM_WEB
+/* This is the original segmented base address for resource segment 6. */
+#undef D_06000000
+#define D_06000000 ((u64*)(uintptr_t)0x06000000U)
+#endif
 
 static InitChainEntry sInitChain[] = {
     ICHAIN_VEC3F_DIV1000(scale, 1000, ICHAIN_CONTINUE),
