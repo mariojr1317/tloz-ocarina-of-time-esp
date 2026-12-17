@@ -15,7 +15,7 @@ typedef struct RomFile {
 
 uintptr_t WebDmaMgr_GetVromStart(size_t index);
 uintptr_t WebDmaMgr_GetVromEnd(size_t index);
-int32_t WebDmaMgr_ResolveRomFile(const RomFile* file, uintptr_t* outStart, uintptr_t* outEnd);
+int WebDmaMgr_ResolveRomFile(const RomFile* file, uintptr_t* outStart, uintptr_t* outEnd);
 
 /*
  * Global RomFile tables need compile-time constants. Store a compact
