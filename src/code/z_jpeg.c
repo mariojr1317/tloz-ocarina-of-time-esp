@@ -27,6 +27,9 @@
  * Configures and schedules a JPEG decoder task and waits for it to finish.
  */
 void Jpeg_ScheduleDecoderTask(JpegContext* ctx) {
+#if PLATFORM_WEB
+    (void)ctx;
+#else
     static OSTask sJpegTask = {
         M_NJPEGTASK,                     // type
         0,                               // flags
@@ -72,6 +75,8 @@ void Jpeg_ScheduleDecoderTask(JpegContext* ctx) {
     osSendMesg(&gScheduler.cmdQueue, (OSMesg)&ctx->scTask, OS_MESG_BLOCK);
     Sched_Notify(&gScheduler);
     osRecvMesg(&ctx->mq, NULL, OS_MESG_BLOCK);
+
+#endif
 }
 
 /**
@@ -240,6 +245,13 @@ void Jpeg_ParseMarkers(u8* ptr, JpegContext* ctx) {
 }
 
 s32 Jpeg_Decode(void* data, void* zbuffer, void* work, UNUSED_NDEBUG u32 workSize) {
+#if PLATFORM_WEB
+    (void)data;
+    (void)zbuffer;
+    (void)work;
+    (void)workSize;
+    return -1; /* The original N64 JPEG DSP microcode is not available to the software RSP. */
+#else
     s32 y;
     s32 x;
     u32 j;
@@ -372,4 +384,6 @@ s32 Jpeg_Decode(void* data, void* zbuffer, void* work, UNUSED_NDEBUG u32 workSiz
            OS_CYCLES_TO_USEC(diff) / 1000.0f);
 
     return 0;
+
+#endif
 }
