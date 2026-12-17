@@ -46,6 +46,22 @@ WEB_DMA_EXPORT s32 WebDmaMgr_IsReady(void) {
     return sWebDmaReady;
 }
 
+/* The original linker exposes these as *_SegmentRomStart/End symbols.
+ * The browser resolves them from the matching DMADATA row at runtime. */
+uintptr_t WebDmaMgr_GetVromStart(size_t index) {
+    if (!sWebDmaReady || index >= sWebDmaEntryCount) {
+        return 0;
+    }
+    return (uintptr_t)gDmaDataTable[index].file.vromStart;
+}
+
+uintptr_t WebDmaMgr_GetVromEnd(size_t index) {
+    if (!sWebDmaReady || index >= sWebDmaEntryCount) {
+        return 0;
+    }
+    return (uintptr_t)gDmaDataTable[index].file.vromEnd;
+}
+
 void DmaMgr_Init(void) {
     size_t count;
     size_t i;
