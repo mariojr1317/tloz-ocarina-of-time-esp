@@ -20,3 +20,14 @@ jobs:
 
       - name: Check formatting
         run: python3 tools/check_format.py
+
+      - name: Upload formatter output for web-port files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatted-web-source
+          path: |
+            src/code/z_construct.c
+            src/code/z_scene.c
+            src/code/z_actor.c
+          if-no-files-found: warn
