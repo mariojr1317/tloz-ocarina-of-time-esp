@@ -4,6 +4,7 @@
 #include "array_count.h"
 #include "fault.h"
 #include "gfx.h"
+#include "dma.h"
 #include "gfx_setupdl.h"
 #include "printf.h"
 #include "quake.h"
@@ -801,10 +802,23 @@ void TitleCard_InitBossName(UNUSED PlayState* play, TitleCardContext* titleCtx, 
 void TitleCard_InitPlaceName(PlayState* play, TitleCardContext* titleCtx, void* texture, s32 x, s32 y, s32 width,
                              s32 height, s32 delay) {
     SceneTableEntry* loadedScene = play->loadedScene;
-    u32 size = loadedScene->titleFile.vromEnd - loadedScene->titleFile.vromStart;
+    uintptr_t vromStart;
+    uintptr_t vromEnd;
+    u32 size;
+
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+    if (WebDmaMgr_ResolveRomFile(&loadedScene->titleFile, &vromStart, &vromEnd) != 0) {
+        vromStart = 0;
+        vromEnd = 0;
+    }
+#else
+    vromStart = loadedScene->titleFile.vromStart;
+    vromEnd = loadedScene->titleFile.vromEnd;
+#endif
+    size = (vromEnd >= vromStart) ? (u32)(vromEnd - vromStart) : 0;
 
     if ((size != 0) && (size <= 0x1000 * LANGUAGE_MAX)) {
-        DMA_REQUEST_SYNC(texture, loadedScene->titleFile.vromStart, size, "../z_actor.c", 2765);
+        DMA_REQUEST_SYNC(texture, vromStart, size, "../z_actor.c", 2765);
     }
 
     titleCtx->texture = texture;
