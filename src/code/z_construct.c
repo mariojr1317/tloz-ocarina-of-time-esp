@@ -43,7 +43,12 @@ void Interface_Init(PlayState* play) {
     interfaceCtx->minimapAlpha = 0;
     interfaceCtx->unk_260 = 0;
 
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+    parameterSize = (u32)(WebDmaMgr_GetVromEnd(WEB_ROMFILE_INDEX_parameter_static) -
+                          WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_parameter_static));
+#else
     parameterSize = (uintptr_t)_parameter_staticSegmentRomEnd - (uintptr_t)_parameter_staticSegmentRomStart;
+#endif
 
     PRINTF(T("常駐ＰＡＲＡＭＥＴＥＲセグメント=%x\n", "Permanent PARAMETER Segment = %x\n"), parameterSize);
 
@@ -52,8 +57,14 @@ void Interface_Init(PlayState* play) {
     PRINTF("parameter->parameterSegment=%x\n", interfaceCtx->parameterSegment);
 
     ASSERT(interfaceCtx->parameterSegment != NULL, "parameter->parameterSegment != NULL", "../z_construct.c", 161);
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+    DMA_REQUEST_SYNC(interfaceCtx->parameterSegment,
+                     WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_parameter_static), parameterSize,
+                     "../z_construct.c", 162);
+#else
     DMA_REQUEST_SYNC(interfaceCtx->parameterSegment, (uintptr_t)_parameter_staticSegmentRomStart, parameterSize,
                      "../z_construct.c", 162);
+#endif
 
     interfaceCtx->doActionSegment = GAME_STATE_ALLOC(&play->state, 3 * DO_ACTION_TEX_SIZE, "../z_construct.c", 166);
 
@@ -78,8 +89,14 @@ void Interface_Init(PlayState* play) {
     }
 #endif
 
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+    DMA_REQUEST_SYNC(interfaceCtx->doActionSegment,
+                     WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_do_action_static) + doActionOffset,
+                     2 * DO_ACTION_TEX_SIZE, "../z_construct.c", 174);
+#else
     DMA_REQUEST_SYNC(interfaceCtx->doActionSegment, (uintptr_t)_do_action_staticSegmentRomStart + doActionOffset,
                      2 * DO_ACTION_TEX_SIZE, "../z_construct.c", 174);
+#endif
 
 #if OOT_NTSC
     if (gSaveContext.language == LANGUAGE_JPN) {
@@ -97,9 +114,15 @@ void Interface_Init(PlayState* play) {
     }
 #endif
 
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+    DMA_REQUEST_SYNC(interfaceCtx->doActionSegment + 2 * DO_ACTION_TEX_SIZE,
+                     WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_do_action_static) + doActionOffset,
+                     DO_ACTION_TEX_SIZE, "../z_construct.c", 178);
+#else
     DMA_REQUEST_SYNC(interfaceCtx->doActionSegment + 2 * DO_ACTION_TEX_SIZE,
                      (uintptr_t)_do_action_staticSegmentRomStart + doActionOffset, DO_ACTION_TEX_SIZE,
                      "../z_construct.c", 178);
+#endif
 
     interfaceCtx->iconItemSegment = GAME_STATE_ALLOC(&play->state, ICON_ITEM_SEGMENT_SIZE, "../z_construct.c", 190);
 
