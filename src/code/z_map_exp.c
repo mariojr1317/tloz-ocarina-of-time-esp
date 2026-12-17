@@ -2,6 +2,7 @@
 #include "gfx_setupdl.h"
 #include "controller.h"
 #include "map.h"
+#include "romfile.h"
 #if PLATFORM_N64
 #include "n64dd.h"
 #endif
@@ -150,7 +151,7 @@ void Map_InitData(PlayState* play, s16 room) {
             PRINTF_RST();
             sEntranceIconMapIndex = extendedMapIndex;
             DMA_REQUEST_SYNC(interfaceCtx->mapSegment,
-                             (uintptr_t)_map_grand_staticSegmentRomStart +
+                             (uintptr_t)WEB_ROM_SEGMENT_START(map_grand_static) +
                                  gMapData->owMinimapTexOffset[extendedMapIndex],
                              gMapData->owMinimapTexSize[mapIndex], "../z_map_exp.c", 309);
             interfaceCtx->unk_258 = mapIndex;
@@ -183,13 +184,13 @@ void Map_InitData(PlayState* play, s16 room) {
             if ((B_80121220 != NULL) && (B_80121220->unk_28 != NULL) && B_80121220->unk_28(play)) {
             } else {
                 DMA_REQUEST_SYNC(play->interfaceCtx.mapSegment,
-                                 (uintptr_t)_map_i_staticSegmentRomStart +
+                                 (uintptr_t)WEB_ROM_SEGMENT_START(map_i_static) +
                                      ((gMapData->dgnMinimapTexIndexOffset[mapIndex] + room) * MAP_I_TEX_SIZE),
                                  MAP_I_TEX_SIZE, "../z_map_exp.c", UNK_LINE);
             }
 #else
             DMA_REQUEST_SYNC(play->interfaceCtx.mapSegment,
-                             (uintptr_t)_map_i_staticSegmentRomStart +
+                             (uintptr_t)WEB_ROM_SEGMENT_START(map_i_static) +
                                  ((gMapData->dgnMinimapTexIndexOffset[mapIndex] + room) * MAP_I_TEX_SIZE),
                              MAP_I_TEX_SIZE, "../z_map_exp.c", 346);
 #endif
