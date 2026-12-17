@@ -30,6 +30,11 @@
 #include "assets/objects/gameplay_keep/dust_textures.h"
 #include "assets/objects/gameplay_keep/eff_dust.h"
 #include "assets/objects/object_spot02_objects/object_spot02_objects.h"
+#if PLATFORM_WEB
+/* Keep the original segmented matrix address; the web RSP resolves segment 1. */
+#undef D_01000000
+#define D_01000000 (*(Mtx*)(uintptr_t)0x01000000U)
+#endif
 
 #define FLAGS (ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED | ACTOR_FLAG_UPDATE_DURING_OCARINA)
 
