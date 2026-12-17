@@ -6,6 +6,7 @@ extern void* malloc(size_t size);
 extern void free(void* pointer);
 
 #include "dma.h"
+#include "romfile.h"
 #include "web/port/rom_web.h"
 #include "web/port/web_message_tables.h"
 
@@ -60,6 +61,50 @@ uintptr_t WebDmaMgr_GetVromEnd(size_t index) {
         return 0;
     }
     return (uintptr_t)gDmaDataTable[index].file.vromEnd;
+}
+
+/*
+ * Resolve compile-time RomFile handles emitted by ROM_FILE() in the browser
+ * target. Normal RomFile values are passed through unchanged.
+ */
+s32 WebDmaMgr_ResolveRomFile(const RomFile* file, uintptr_t* outStart, uintptr_t* outEnd) {
+    uintptr_t start;
+    uintptr_t end;
+    uintptr_t startTag;
+    uintptr_t endTag;
+    size_t index;
+
+    if (file == NULL || outStart == NULL || outEnd == NULL) {
+        return -1;
+    }
+
+    start = file->vromStart;
+    end = file->vromEnd;
+    startTag = start & (uintptr_t)0xFF000000U;
+    endTag = end & (uintptr_t)0xFF000000U;
+
+    if (startTag != (uintptr_t)0xF0000000U) {
+        *outStart = start;
+        *outEnd = end;
+        return 0;
+    }
+
+    if (endTag != (uintptr_t)0xF1000000U &&
+        endTag != (uintptr_t)0xF2000000U) {
+        return -2;
+    }
+
+    index = (size_t)(start & (uintptr_t)0x00FFFFFFU);
+    if (index != (size_t)(end & (uintptr_t)0x00FFFFFFU) ||
+        !sWebDmaReady || index >= sWebDmaEntryCount) {
+        return -3;
+    }
+
+    *outStart = (uintptr_t)gDmaDataTable[index].file.vromStart;
+    *outEnd = (endTag == (uintptr_t)0xF2000000U)
+                  ? *outStart
+                  : (uintptr_t)gDmaDataTable[index].file.vromEnd;
+    return (*outEnd >= *outStart) ? 0 : -4;
 }
 
 void DmaMgr_Init(void) {
