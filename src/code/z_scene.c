@@ -38,6 +38,19 @@
 SceneCmdHandlerFunc sSceneCmdHandlers[SCENE_CMD_ID_MAX];
 RomFile sNaviQuestHintFiles[];
 
+static s32 Scene_GetRomFileRange(const RomFile* file, uintptr_t* vromStart, uintptr_t* vromEnd) {
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+    return WebDmaMgr_ResolveRomFile(file, vromStart, vromEnd);
+#else
+    if (file == NULL || vromStart == NULL || vromEnd == NULL) {
+        return -1;
+    }
+    *vromStart = file->vromStart;
+    *vromEnd = file->vromEnd;
+    return (*vromEnd >= *vromStart) ? 0 : -1;
+#endif
+}
+
 /**
  * Loads an object file of a specified ID that will persist through room changes.
  *
@@ -51,10 +64,15 @@ RomFile sNaviQuestHintFiles[];
  * This function is only meant to be called internally on scene load, before the object list from any room is processed.
  */
 s32 Object_LoadPersistent(ObjectContext* objectCtx, s16 objectId) {
+    uintptr_t vromStart;
+    uintptr_t vromEnd;
     u32 size;
 
     objectCtx->slots[objectCtx->numEntries].id = objectId;
-    size = gObjectTable[objectId].vromEnd - gObjectTable[objectId].vromStart;
+    if (Scene_GetRomFileRange(&gObjectTable[objectId], &vromStart, &vromEnd) != 0) {
+        return -1;
+    }
+    size = (u32)(vromEnd - vromStart);
 
     PRINTF("OBJECT[%d] SIZE %fK SEG=%x\n", objectId, size / 1024.0f, objectCtx->slots[objectCtx->numEntries].segment);
 
@@ -66,7 +84,7 @@ s32 Object_LoadPersistent(ObjectContext* objectCtx, s16 objectId) {
            "this->num < OBJECT_EXCHANGE_BANK_MAX && (this->status[this->num].Segment + size) < this->endSegment",
            "../z_scene.c", 142);
 
-    DMA_REQUEST_SYNC(objectCtx->slots[objectCtx->numEntries].segment, gObjectTable[objectId].vromStart, size,
+    DMA_REQUEST_SYNC(objectCtx->slots[objectCtx->numEntries].segment, vromStart, size,
                      "../z_scene.c", 145);
 
     if (objectCtx->numEntries < (ARRAY_COUNT(objectCtx->slots) - 1)) {
@@ -129,6 +147,9 @@ void Object_InitContext(PlayState* play, ObjectContext* objectCtx) {
     objectCtx->spaceEnd = (void*)((uintptr_t)objectCtx->spaceStart + spaceSize);
 
     objectCtx->mainKeepSlot = Object_LoadPersistent(objectCtx, OBJECT_GAMEPLAY_KEEP);
+    if (objectCtx->mainKeepSlot < 0) {
+        return;
+    }
     gSegments[4] = OS_K0_TO_PHYSICAL(objectCtx->slots[objectCtx->mainKeepSlot].segment);
 }
 
@@ -147,12 +168,22 @@ void Object_UpdateEntries(ObjectContext* objectCtx) {
             if (entry->dmaRequest.vromAddr == 0) {
                 osCreateMesgQueue(&entry->loadQueue, &entry->loadMsg, 1);
                 objectFile = &gObjectTable[-entry->id];
-                size = objectFile->vromEnd - objectFile->vromStart;
+                {
+                    uintptr_t vromStart;
+                    uintptr_t vromEnd;
 
-                PRINTF("OBJECT EXCHANGE BANK-%2d SIZE %8.3fK SEG=%08x\n", i, size / 1024.0f, entry->segment);
+                    if (Scene_GetRomFileRange(objectFile, &vromStart, &vromEnd) != 0) {
+                        entry++;
+                        continue;
+                    }
+                    size = (u32)(vromEnd - vromStart);
 
-                DMA_REQUEST_ASYNC(&entry->dmaRequest, entry->segment, objectFile->vromStart, size, 0, &entry->loadQueue,
-                                  NULL, "../z_scene.c", 266);
+                    PRINTF("OBJECT EXCHANGE BANK-%2d SIZE %8.3fK SEG=%08x\n", i, size / 1024.0f,
+                           entry->segment);
+
+                    DMA_REQUEST_ASYNC(&entry->dmaRequest, entry->segment, vromStart, size, 0, &entry->loadQueue,
+                                      NULL, "../z_scene.c", 266);
+                }
             } else if (osRecvMesg(&entry->loadQueue, NULL, OS_MESG_NOBLOCK) == 0) {
                 entry->id = -entry->id; // Object now loaded
             }
@@ -201,12 +232,19 @@ void Object_ReloadAll(ObjectContext* objectCtx) {
     u32 size;
 
     for (i = 0; i < objectCtx->numEntries; i++) {
+        uintptr_t vromStart;
+        uintptr_t vromEnd;
+
         id = objectCtx->slots[i].id;
-        size = gObjectTable[id].vromEnd - gObjectTable[id].vromStart;
-        PRINTF("OBJECT[%d] SIZE %fK SEG=%x\n", objectCtx->slots[i].id, size / 1024.0f, objectCtx->slots[i].segment);
+        if (Scene_GetRomFileRange(&gObjectTable[id], &vromStart, &vromEnd) != 0) {
+            continue;
+        }
+        size = (u32)(vromEnd - vromStart);
+        PRINTF("OBJECT[%d] SIZE %fK SEG=%x\n", objectCtx->slots[i].id, size / 1024.0f,
+               objectCtx->slots[i].segment);
         PRINTF("num=%d adrs=%x end=%x\n", objectCtx->numEntries, (uintptr_t)objectCtx->slots[i].segment + size,
                objectCtx->spaceEnd);
-        DMA_REQUEST_SYNC(objectCtx->slots[i].segment, gObjectTable[id].vromStart, size, "../z_scene.c", 342);
+        DMA_REQUEST_SYNC(objectCtx->slots[i].segment, vromStart, size, "../z_scene.c", 342);
     }
 }
 
@@ -221,13 +259,18 @@ void Object_ReloadAll(ObjectContext* objectCtx) {
 void* func_800982FC(ObjectContext* objectCtx, s32 slot, s16 objectId) {
     ObjectEntry* entry = &objectCtx->slots[slot];
     RomFile* objectFile = &gObjectTable[objectId];
+    uintptr_t vromStart;
+    uintptr_t vromEnd;
     u32 size;
     void* nextPtr;
 
     entry->id = -objectId;
     entry->dmaRequest.vromAddr = 0;
 
-    size = objectFile->vromEnd - objectFile->vromStart;
+    if (Scene_GetRomFileRange(objectFile, &vromStart, &vromEnd) != 0) {
+        return NULL;
+    }
+    size = (u32)(vromEnd - vromStart);
     PRINTF("OBJECT EXCHANGE NO=%2d BANK=%3d SIZE=%8.3fK\n", slot, objectId, size / 1024.0f);
 
     nextPtr = (void*)ALIGN16((uintptr_t)entry->segment + size);
