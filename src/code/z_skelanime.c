@@ -27,6 +27,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "romfile.h"
 #define ANIM_INTERP 1
 
 s32 LinkAnimation_Loop(PlayState* play, SkelAnime* skelAnime);
@@ -877,10 +878,10 @@ AnimTask* AnimTaskQueue_NewTask(AnimTaskQueue* animTaskQueue, s32 type) {
 
 #if !PLATFORM_GC
 #define LINK_ANIMATION_OFFSET(addr, offset) \
-    (((uintptr_t)_link_animetionSegmentRomStart) + SEGMENT_OFFSET(addr) + (offset))
+    (((uintptr_t)WEB_ROM_SEGMENT_START(link_animetion)) + SEGMENT_OFFSET(addr) + (offset))
 #else
 #define LINK_ANIMATION_OFFSET(addr, offset)                                                                         \
-    (((uintptr_t)_link_animetionSegmentRomStart) + ((uintptr_t)(addr)) - ((uintptr_t)_link_animetionSegmentStart) + \
+    (((uintptr_t)WEB_ROM_SEGMENT_START(link_animetion)) + ((uintptr_t)(addr)) - ((uintptr_t)_link_animetionSegmentStart) + \
      (offset))
 #endif
 
