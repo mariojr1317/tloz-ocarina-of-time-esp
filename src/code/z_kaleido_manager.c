@@ -14,8 +14,7 @@
  * Their C function addresses are already relocated by wasm-ld, so no MIPS
  * overlay image or RAM relocation is needed.
  */
-#define KALEIDO_OVERLAY(name, nameString) \
-    { NULL, ROM_FILE_UNSET, NULL, NULL, 0, nameString }
+#define KALEIDO_OVERLAY(name, nameString) { NULL, ROM_FILE_UNSET, NULL, NULL, 0, nameString }
 #else
 #define KALEIDO_OVERLAY(name, nameString)                                                              \
     {                                                                                                  \
