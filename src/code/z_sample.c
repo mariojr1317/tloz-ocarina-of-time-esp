@@ -17,6 +17,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "romfile.h"
 void Sample_HandleStateChange(SampleState* this) {
     if (CHECK_BTN_ALL(this->state.input[0].press.button, BTN_START)) {
         SET_NEXT_GAMESTATE(&this->state, Play_Init, PlayState);
@@ -94,10 +95,10 @@ void Sample_SetupView(SampleState* this) {
 }
 
 void Sample_LoadTitleStatic(SampleState* this) {
-    u32 size = _title_staticSegmentRomEnd - _title_staticSegmentRomStart;
+    u32 size = WEB_ROM_SEGMENT_END(title_static) - WEB_ROM_SEGMENT_START(title_static);
 
     this->staticSegment = GAME_STATE_ALLOC(&this->state, size, "../z_sample.c", 163);
-    DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)_title_staticSegmentRomStart, size, "../z_sample.c", 164);
+    DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)WEB_ROM_SEGMENT_START(title_static), size, "../z_sample.c", 164);
 }
 
 void Sample_Init(GameState* thisx) {
