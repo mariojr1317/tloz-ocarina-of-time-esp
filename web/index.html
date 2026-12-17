@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b18">
+  <title>Ocarina of Time · Jugar en el navegador</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101713;
+      --panel: #19241e;
+      --line: #34473b;
+      --muted: #b4c4b8;
+      --green: #86c99b;
+      --bright: #b6edc4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% 0%, #294b36 0, transparent 47%),
+        var(--bg);
+      color: #edf5ef;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .wrap { width: min(1120px, calc(100% - 28px)); margin: 0 auto; padding: 32px 0 48px; }
+    header { text-align: center; margin-bottom: 24px; }
+    .eyebrow { color: var(--green); font-size: .76rem; font-weight: 800; letter-spacing: .17em; text-transform: uppercase; }
+    h1 { margin: 8px 0; font-size: clamp(1.9rem, 5vw, 3.4rem); line-height: 1.05; }
+    header p { margin: 10px auto 0; max-width: 680px; color: var(--muted); }
+    .launch {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: center;
+      gap: 12px;
+      max-width: 820px;
+      margin: 0 auto 18px;
+      padding: 18px;
+      background: rgba(25, 36, 30, .94);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+    .filebox { flex: 1 1 300px; min-width: 0; text-align: left; }
+    label { display: block; margin-bottom: 8px; color: var(--bright); font-weight: 700; }
+    input[type=file] {
+      display: block;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #506b58;
+      border-radius: 9px;
+      color: #e7f0e9;
+      background: #111a14;
+    }
+    button {
+      min-height: 44px;
+      padding: 0 22px;
+      border: 0;
+      border-radius: 9px;
+      color: #102017;
+      background: var(--bright);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    #status { flex: 1 1 100%; min-height: 24px; margin: 0; color: var(--muted); text-align: center; }
+    .screen {
+      min-height: 360px;
+      padding: 10px;
+      overflow: hidden;
+      border: 1px solid #3a5944;
+      border-radius: 16px;
+      background: #050806;
+      box-shadow: 0 18px 70px rgba(0,0,0,.38);
+    }
+    #game { width: 100%; min-height: 340px; aspect-ratio: 4 / 3; max-height: 76vh; }
+    .placeholder {
+      display: grid;
+      min-height: 340px;
+      height: 100%;
+      place-items: center;
+      padding: 24px;
+      color: #9eb2a3;
+      text-align: center;
+    }
+    .instructions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .card {
+      padding: 15px 16px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .card h2 { margin: 0 0 7px; color: var(--bright); font-size: 1rem; }
+    .card p { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.5; }
+    footer { margin-top: 18px; color: #8fa294; text-align: center; font-size: .8rem; }
+    @media (max-width: 620px) {
+      .wrap { width: min(100% - 18px, 1120px); padding-top: 22px; }
+      .launch { padding: 13px; }
+      .screen { padding: 4px; }
+      #game { min-height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="eyebrow">Nintendo 64 · navegador</div>
+      <h1>The Legend of Zelda:<br>Ocarina of Time</h1>
+      <p>Selecciona tu archivo de juego y ejecútalo directamente en Chrome. El archivo se lee desde tu dispositivo: no se sube a este repositorio.</p>
+    </header>
+
+    <section class="launch" aria-label="Cargar juego">
+      <div class="filebox">
+        <label for="rom">Tu archivo de Nintendo 64 (.z64, .n64 o .v64)</label>
+        <input id="rom" type="file" accept=".z64,.n64,.v64,application/octet-stream">
+      </div>
+      <button id="start" type="button" disabled>Jugar</button>
+      <p id="status" role="status" aria-live="polite">Primero selecciona una ROM compatible que tengas en tu dispositivo.</p>
+    </section>
+
+    <section class="screen" aria-label="Pantalla del juego">
+      <div id="game">
+        <div class="placeholder">La pantalla del juego aparecerá aquí después de cargar la ROM.</div>
+      </div>
+    </section>
+
+    <section class="instructions">
+      <article class="card">
+        <h2>Teclado</h2>
+        <p>El núcleo incluye controles de teclado configurables. Abre el menú del emulador para ver o cambiar las teclas.</p>
+      </article>
+      <article class="card">
+        <h2>Mando</h2>
+        <p>También admite mandos compatibles con Gamepad API. Conecta el mando antes de iniciar el juego.</p>
+      </article>
+      <article class="card">
+        <h2>Importante</h2>
+        <p>Se necesita conexión a internet para cargar el motor del emulador. La ROM se mantiene local en el navegador y no se guarda en GitHub.</p>
+      </article>
+    </section>
+
+    <footer>Motor de navegador: EmulatorJS · Núcleo Nintendo 64 Mupen64Plus-Next</footer>
+  </main>
+
+  <script>
+    (() => {
+      const romInput = document.getElementById("rom");
+      const startButton = document.getElementById("start");
+      const status = document.getElementById("status");
+      const game = document.getElementById("game");
+      const dataPath = "https://cdn.emulatorjs.org/stable/data/";
+      let selectedFile = null;
+      let started = false;
+      let romObjectUrl = null;
+
+      romInput.addEventListener("change", () => {
+        selectedFile = romInput.files && romInput.files[0] ? romInput.files[0] : null;
+        startButton.disabled = !selectedFile || started;
+        if (!selectedFile) {
+          status.textContent = "No se ha seleccionado ningún archivo.";
+          return;
+        }
+        const extension = selectedFile.name.split(".").pop().toLowerCase();
+        if (!["z64", "n64", "v64"].includes(extension)) {
+          selectedFile = null;
+          startButton.disabled = true;
+          status.textContent = "Formato no compatible. Selecciona un archivo .z64, .n64 o .v64.";
+          return;
+        }
+        status.textContent = "Archivo seleccionado: " + selectedFile.name + " (" +
+          (selectedFile.size / 1048576).toFixed(1) + " MB). Pulsa Jugar.";
+      });
+
+      startButton.addEventListener("click", async () => {
+        if (!selectedFile || started) return;
+        startButton.disabled = true;
+        romInput.disabled = true;
+        status.textContent = "Comprobando archivo…";
+
+        try {
+          const header = new Uint8Array(await selectedFile.slice(0, 4).arrayBuffer());
+          const validMagic =
+            (header[0] === 0x80 && header[1] === 0x37 && header[2] === 0x12 && header[3] === 0x40) ||
+            (header[0] === 0x37 && header[1] === 0x80 && header[2] === 0x40 && header[3] === 0x12) ||
+            (header[0] === 0x40 && header[1] === 0x12 && header[2] === 0x37 && header[3] === 0x80);
+          if (!validMagic || selectedFile.size < 1024 * 1024) {
+            throw new Error("El encabezado no parece corresponder a una ROM válida de Nintendo 64.");
+          }
+
+          romObjectUrl = URL.createObjectURL(selectedFile);
+          window.EJS_player = "#game";
+          window.EJS_core = "n64";
+          window.EJS_gameUrl = romObjectUrl;
+          window.EJS_pathtodata = dataPath;
+          window.EJS_language = "es-419";
+          window.EJS_gameName = "Ocarina of Time";
+          window.EJS_gameID = 12064;
+          window.EJS_color = "#28784b";
+          window.EJS_volume = 0.65;
+          window.EJS_startOnLoaded = true;
+          window.EJS_fullscreenOnLoaded = false;
+          window.EJS_threads = false;
+          window.EJS_forceLegacyCores = false;
+
+          game.innerHTML = "";
+          status.textContent = "Cargando EmulatorJS y preparando Ocarina of Time… La primera carga puede tardar porque descarga el núcleo de Nintendo 64.";
+          started = true;
+
+          const loader = document.createElement("script");
+          loader.src = dataPath + "loader.js";
+          loader.async = true;
+          loader.onerror = () => {
+            status.textContent = "No se pudo descargar el motor. Comprueba que la conexión permita acceder a cdn.emulatorjs.org y recarga la página.";
+            started = false;
+            romInput.disabled = false;
+            startButton.disabled = false;
+          };
+          loader.onload = () => {
+            status.textContent = "Motor cargado. Si aparece el menú inicial, pulsa Play. La ROM permanece en tu navegador.";
+          };
+          document.body.appendChild(loader);
+        } catch (error) {
+          status.textContent = error.message || "No se pudo iniciar el juego.";
+          startButton.disabled = false;
+          romInput.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
