@@ -3,15 +3,34 @@
 
 #include "stdint.h"
 
-typedef struct RomFile {
-    /* 0x00 */ uintptr_t vromStart;
-    /* 0x04 */ uintptr_t vromEnd;
-} RomFile; // size = 0x8
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+#include "web/port/web_segment_symbols.h"
 
+/*
+ * Global RomFile tables need compile-time constants. Store a compact
+ * DMADATA-row handle here and resolve it only when Play_LoadFile reads it.
+ * The upper byte distinguishes a start, end, and empty-end handle from VROM.
+ */
+#define WEB_ROMFILE_INDEX(name) WEB_ROMFILE_INDEX_EXPAND(name)
+#define WEB_ROMFILE_INDEX_EXPAND(name) WEB_ROMFILE_INDEX_##name
+#define WEB_ROMFILE_START_HANDLE(index) \
+    ((uintptr_t)(((index) == 0xFFFFU) ? 0U : (0xF0000000U | (index))))
+#define WEB_ROMFILE_END_HANDLE(index) \
+    ((uintptr_t)(((index) == 0xFFFFU) ? 0U : (0xF1000000U | (index))))
+#define WEB_ROMFILE_EMPTY_END_HANDLE(index) \
+    ((uintptr_t)(((index) == 0xFFFFU) ? 0U : (0xF2000000U | (index))))
+
+#define ROM_FILE(name) \
+    { WEB_ROMFILE_START_HANDLE(WEB_ROMFILE_INDEX(name)), WEB_ROMFILE_END_HANDLE(WEB_ROMFILE_INDEX(name)) }
+#define ROM_FILE_EMPTY(name) \
+    { WEB_ROMFILE_START_HANDLE(WEB_ROMFILE_INDEX(name)), WEB_ROMFILE_EMPTY_END_HANDLE(WEB_ROMFILE_INDEX(name)) }
+#else
 #define ROM_FILE(name) \
     { (uintptr_t)_##name##SegmentRomStart, (uintptr_t)_##name##SegmentRomEnd }
 #define ROM_FILE_EMPTY(name) \
     { (uintptr_t)_##name##SegmentRomStart, (uintptr_t)_##name##SegmentRomStart }
+#endif
+
 #define ROM_FILE_UNSET \
     { 0, 0 }
 
