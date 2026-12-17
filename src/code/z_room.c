@@ -421,8 +421,12 @@ void Room_DrawImageSingle(PlayState* play, Room* room, u32 flags) {
     isFixedCamera = (activeCam->setting == CAM_SET_PREREND_FIXED);
     roomShape = &room->roomShape->image.single;
     entry = SEGMENTED_TO_VIRTUAL(roomShape->base.entry);
+    #if PLATFORM_WEB
+    drawBackground = false; /* The software RSP does not yet emulate S2DEX prerendered backgrounds. */
+#else
     drawBackground = (flags & ROOM_DRAW_OPA) && isFixedCamera && (roomShape->source != NULL) &&
                      !(R_ROOM_IMAGE_NODRAW_FLAGS & ROOM_IMAGE_NODRAW_BACKGROUND);
+#endif
     drawOpa = (flags & ROOM_DRAW_OPA) && (entry->opa != NULL) && !(R_ROOM_IMAGE_NODRAW_FLAGS & ROOM_IMAGE_NODRAW_OPA);
     drawXlu = (flags & ROOM_DRAW_XLU) && (entry->xlu != NULL) && !(R_ROOM_IMAGE_NODRAW_FLAGS & ROOM_IMAGE_NODRAW_XLU);
 
@@ -435,7 +439,9 @@ void Room_DrawImageSingle(PlayState* play, Room* room, u32 flags) {
             gSPDisplayList(POLY_OPA_DISP++, entry->opa);
         }
 
-        if (drawBackground) {
+        #if !PLATFORM_WEB
+#if !PLATFORM_WEB
+if (drawBackground) {
             gSPLoadUcodeL(POLY_OPA_DISP++, gspS2DEX2d_fifo);
 
             gfx = POLY_OPA_DISP;
@@ -464,6 +470,8 @@ void Room_DrawImageSingle(PlayState* play, Room* room, u32 flags) {
             //!      after a ucode switch, however most other rendering state is set shortly before use so typically
             //!      does not manifest as a bug.
         }
+#endif
+#endif
     }
 
     if (drawXlu) {
@@ -535,8 +543,12 @@ void Room_DrawImageMulti(PlayState* play, Room* room, u32 flags) {
 
     bgEntry = Room_GetImageMultiBgEntry(roomShape, play);
 
+    #if PLATFORM_WEB
+    drawBackground = false; /* The software RSP does not yet emulate S2DEX prerendered backgrounds. */
+#else
     drawBackground = (flags & ROOM_DRAW_OPA) && isFixedCamera && (bgEntry->source != NULL) &&
                      !(R_ROOM_IMAGE_NODRAW_FLAGS & ROOM_IMAGE_NODRAW_BACKGROUND);
+#endif
     drawOpa =
         (flags & ROOM_DRAW_OPA) && (dListsEntry->opa != NULL) && !(R_ROOM_IMAGE_NODRAW_FLAGS & ROOM_IMAGE_NODRAW_OPA);
     drawXlu =
