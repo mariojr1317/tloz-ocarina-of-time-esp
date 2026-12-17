@@ -67,7 +67,7 @@ uintptr_t WebDmaMgr_GetVromEnd(size_t index) {
  * Resolve compile-time RomFile handles emitted by ROM_FILE() in the browser
  * target. Normal RomFile values are passed through unchanged.
  */
-s32 WebDmaMgr_ResolveRomFile(const RomFile* file, uintptr_t* outStart, uintptr_t* outEnd) {
+int WebDmaMgr_ResolveRomFile(const RomFile* file, uintptr_t* outStart, uintptr_t* outEnd) {
     uintptr_t start;
     uintptr_t end;
     uintptr_t startTag;
