@@ -1,3 +1,4 @@
+#include "romfile.h"
 /*
  * File: z_title.c
  * Overlay: ovl_title
@@ -218,7 +219,7 @@ void ConsoleLogo_Destroy(GameState* thisx) {
 }
 
 void ConsoleLogo_Init(GameState* thisx) {
-    u32 size = (uintptr_t)_nintendo_rogo_staticSegmentRomEnd - (uintptr_t)_nintendo_rogo_staticSegmentRomStart;
+    u32 size = (uintptr_t)WEB_ROM_SEGMENT_END(nintendo_rogo_static) - (uintptr_t)WEB_ROM_SEGMENT_START(nintendo_rogo_static);
     ConsoleLogoState* this = (ConsoleLogoState*)thisx;
 
 #if PLATFORM_N64
@@ -235,7 +236,7 @@ void ConsoleLogo_Init(GameState* thisx) {
     this->staticSegment = GAME_STATE_ALLOC(&this->state, size, "../z_title.c", 611);
     PRINTF("z_title.c\n");
     ASSERT(this->staticSegment != NULL, "this->staticSegment != NULL", "../z_title.c", 614);
-    DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)_nintendo_rogo_staticSegmentRomStart, size, "../z_title.c", 615);
+    DMA_REQUEST_SYNC(this->staticSegment, (uintptr_t)WEB_ROM_SEGMENT_START(nintendo_rogo_static), size, "../z_title.c", 615);
     R_UPDATE_RATE = 1;
     Matrix_Init(&this->state);
     View_Init(&this->view, this->state.gfxCtx);
