@@ -1,6 +1,7 @@
 #ifndef ROMFILE_H
 #define ROMFILE_H
 
+#include <stddef.h>
 #include "stdint.h"
 
 typedef struct RomFile {
@@ -11,6 +12,9 @@ typedef struct RomFile {
 
 #if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
 #include "web/port/web_segment_symbols.h"
+
+uintptr_t WebDmaMgr_GetVromStart(size_t index);
+uintptr_t WebDmaMgr_GetVromEnd(size_t index);
 
 /*
  * Global RomFile tables need compile-time constants. Store a compact
