@@ -12,7 +12,7 @@ python3 "${ROOT}/web/generate_web_asset_overrides.py" --generated-root "${OUT}/h
 python3 "${ROOT}/web/generate_web_segment_symbols.py" --csv "${ROOT}/baseroms/gc-eu-mq/segments.csv" --header "${OUT}/headers/web/port/web_segment_symbols.h"
 FLAGS=(
   -std=gnu11 -O0 -g0 -c -ffunction-sections -fdata-sections
-  -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 -DWEB_PORT_EXTERNAL_AUDIO_MGR=1
+  -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 -DWEB_PORT_EXTERNAL_AUDIO_MGR=1 -DWEB_PORT_HAS_SEGMENT_SYMBOLS=1
   -DOOT_VERSION=14 -DDEBUG_FEATURES=0 -DNDEBUG -DNON_MATCHING -DAVOID_UB
   -DF3DEX_GBI_2 -DF3DEX_GBI_PL -DGBI_DOWHILE -DLIBULTRA_VERSION=73 -DLIBULTRA_PATCH=0
   -I"${OUT}/headers" -I"${OUT}/generated_headers" -I"${OUT}/asset_stubs" -I"${ROOT}/include" -I"${ROOT}/include/libc" -I"${ROOT}"
