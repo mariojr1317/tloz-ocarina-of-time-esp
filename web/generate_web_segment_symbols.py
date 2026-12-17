@@ -24,6 +24,9 @@ def declared_rom_segments(header: Path) -> set[str]:
     names.update("ovl_" + name for name in re.findall(
         r"DECLARE_OVERLAY_SEGMENT\(\s*(\w+)\s*\)", source
     ))
+    # Exclude the macro parameter tokens from the declarations above.
+    names.discard("name")
+    names.discard("ovl_name")
     return names
 
 
@@ -57,6 +60,7 @@ def main() -> int:
         "",
     ]
     for name, index in entries:
+        lines.append(f"#define WEB_ROMFILE_INDEX_{name} {index}U")
         lines.append(
             f"#define _{name}SegmentRomStart ((u8*)(uintptr_t)WebDmaMgr_GetVromStart({index}U))"
         )
