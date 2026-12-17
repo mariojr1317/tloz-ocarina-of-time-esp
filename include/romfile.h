@@ -17,6 +17,10 @@ uintptr_t WebDmaMgr_GetVromStart(size_t index);
 uintptr_t WebDmaMgr_GetVromEnd(size_t index);
 int WebDmaMgr_ResolveRomFile(const RomFile* file, uintptr_t* outStart, uintptr_t* outEnd);
 
+/* Resolve linker-style ROM segment names through the selected ROM's DMADATA. */
+#define WEB_ROM_SEGMENT_START(name) WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX(name))
+#define WEB_ROM_SEGMENT_END(name) WebDmaMgr_GetVromEnd(WEB_ROMFILE_INDEX(name))
+
 /*
  * Global RomFile tables need compile-time constants. Store a compact
  * DMADATA-row handle here and resolve it only when Play_LoadFile reads it.
@@ -36,6 +40,8 @@ int WebDmaMgr_ResolveRomFile(const RomFile* file, uintptr_t* outStart, uintptr_t
 #define ROM_FILE_EMPTY(name) \
     { WEB_ROMFILE_START_HANDLE(WEB_ROMFILE_INDEX(name)), WEB_ROMFILE_EMPTY_END_HANDLE(WEB_ROMFILE_INDEX(name)) }
 #else
+#define WEB_ROM_SEGMENT_START(name) ((uintptr_t)_##name##SegmentRomStart)
+#define WEB_ROM_SEGMENT_END(name) ((uintptr_t)_##name##SegmentRomEnd)
 #define ROM_FILE(name) \
     { (uintptr_t)_##name##SegmentRomStart, (uintptr_t)_##name##SegmentRomEnd }
 #define ROM_FILE_EMPTY(name) \
