@@ -1559,7 +1559,6 @@ void* Play_LoadFile(PlayState* this, RomFile* file) {
     void* allocp;
 
 #if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
-    extern s32 WebDmaMgr_ResolveRomFile(const RomFile* romFile, uintptr_t* outStart, uintptr_t* outEnd);
     if (WebDmaMgr_ResolveRomFile(file, &vromStart, &vromEnd) != 0) {
         return NULL;
     }
