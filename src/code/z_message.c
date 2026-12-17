@@ -8,6 +8,7 @@
 #include "language_array.h"
 #include "memory_utils.h"
 #include "message_data_static.h"
+#include "romfile.h"
 #if PLATFORM_N64
 #include "n64dd.h"
 #endif
@@ -2125,11 +2126,11 @@ void Message_Decode(PlayState* play) {
                 msgCtx->textboxBackgroundYOffsetIdx = (MSG_BUF_WIDE[msgCtx->msgBufPos + 2] & 0xF0) >> 4;
                 msgCtx->textboxBackgroundUnkArg = MSG_BUF_WIDE[msgCtx->msgBufPos + 2] & 0xF;
                 DMA_REQUEST_SYNC(msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE,
-                                 (uintptr_t)_message_texture_staticSegmentRomStart +
+                                 (uintptr_t)WEB_ROM_SEGMENT_START(message_texture_static) +
                                      msgCtx->textboxBackgroundIdx * MESSAGE_TEXTURE_STATIC_TEX_SIZE,
                                  MESSAGE_TEXTURE_STATIC_TEX_SIZE, "../z_message_PAL.c", UNK_LINE);
                 DMA_REQUEST_SYNC(msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE + MESSAGE_TEXTURE_STATIC_TEX_SIZE,
-                                 (uintptr_t)_message_texture_staticSegmentRomStart +
+                                 (uintptr_t)WEB_ROM_SEGMENT_START(message_texture_static) +
                                      (msgCtx->textboxBackgroundIdx + 1) * MESSAGE_TEXTURE_STATIC_TEX_SIZE,
                                  MESSAGE_TEXTURE_STATIC_TEX_SIZE, "../z_message_PAL.c", UNK_LINE);
                 numLines = 2;
@@ -2522,11 +2523,11 @@ void Message_Decode(PlayState* play) {
                 msgCtx->textboxBackgroundYOffsetIdx = (MSG_BUF[msgCtx->msgBufPos + 3] & 0xF0) >> 4;
                 msgCtx->textboxBackgroundUnkArg = MSG_BUF[msgCtx->msgBufPos + 3] & 0xF;
                 DMA_REQUEST_SYNC(msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE,
-                                 (uintptr_t)_message_texture_staticSegmentRomStart +
+                                 (uintptr_t)WEB_ROM_SEGMENT_START(message_texture_static) +
                                      msgCtx->textboxBackgroundIdx * MESSAGE_TEXTURE_STATIC_TEX_SIZE,
                                  MESSAGE_TEXTURE_STATIC_TEX_SIZE, "../z_message_PAL.c", 1830);
                 DMA_REQUEST_SYNC(msgCtx->textboxSegment + MESSAGE_STATIC_TEX_SIZE + MESSAGE_TEXTURE_STATIC_TEX_SIZE,
-                                 (uintptr_t)_message_texture_staticSegmentRomStart +
+                                 (uintptr_t)WEB_ROM_SEGMENT_START(message_texture_static) +
                                      (msgCtx->textboxBackgroundIdx + 1) * MESSAGE_TEXTURE_STATIC_TEX_SIZE,
                                  MESSAGE_TEXTURE_STATIC_TEX_SIZE, "../z_message_PAL.c", 1834);
                 msgCtx->msgBufPos += 3;
@@ -2661,11 +2662,11 @@ void Message_OpenText(PlayState* play, u16 textId) {
         if ((B_80121220 != NULL) && (B_80121220->unk_60 != NULL) && B_80121220->unk_60(&play->msgCtx.font)) {
 
         } else {
-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_staff_message_data_staticSegmentRomStart + font->msgOffset,
+            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(staff_message_data_static) + font->msgOffset,
                              font->msgLength, "../z_message_PAL.c", UNK_LINE);
         }
 #else
-        DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_staff_message_data_staticSegmentRomStart + font->msgOffset,
+        DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(staff_message_data_static) + font->msgOffset,
                          font->msgLength, "../z_message_PAL.c", 1954);
 #endif
     } else {
@@ -2677,11 +2678,11 @@ void Message_OpenText(PlayState* play, u16 textId) {
             if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_64(&play->msgCtx.font)) {
 
             } else {
-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset,
+                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(jpn_message_data_static) + font->msgOffset,
                                  font->msgLength, "../z_message_PAL.c", UNK_LINE);
             }
 #else
-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset,
+            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(jpn_message_data_static) + font->msgOffset,
                              font->msgLength, "../z_message_PAL.c", UNK_LINE);
 #endif
         } else {
@@ -2691,11 +2692,11 @@ void Message_OpenText(PlayState* play, u16 textId) {
             if ((B_80121220 != NULL) && (B_80121220->unk_68 != NULL) && B_80121220->unk_68(&play->msgCtx.font)) {
 
             } else {
-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(nes_message_data_static) + font->msgOffset,
                                  font->msgLength, "../z_message_PAL.c", UNK_LINE);
             }
 #else
-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(nes_message_data_static) + font->msgOffset,
                              font->msgLength, "../z_message_PAL.c", UNK_LINE);
 #endif
         }
@@ -2707,11 +2708,11 @@ void Message_OpenText(PlayState* play, u16 textId) {
             if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_64(&play->msgCtx.font)) {
 
             } else {
-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(nes_message_data_static) + font->msgOffset,
                                  font->msgLength, "../z_message_PAL.c", UNK_LINE);
             }
 #else
-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset,
+            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(nes_message_data_static) + font->msgOffset,
                              font->msgLength, "../z_message_PAL.c", 1966);
 #endif
         } else if (gSaveContext.language == LANGUAGE_GER) {
@@ -2722,11 +2723,11 @@ void Message_OpenText(PlayState* play, u16 textId) {
             if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_68(&play->msgCtx.font)) {
 
             } else {
-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_ger_message_data_staticSegmentRomStart + font->msgOffset,
+                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(ger_message_data_static) + font->msgOffset,
                                  font->msgLength, "../z_message_PAL.c", UNK_LINE);
             }
 #else
-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_ger_message_data_staticSegmentRomStart + font->msgOffset,
+            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(ger_message_data_static) + font->msgOffset,
                              font->msgLength, "../z_message_PAL.c", 1978);
 #endif
         } else {
@@ -2737,11 +2738,11 @@ void Message_OpenText(PlayState* play, u16 textId) {
             if ((B_80121220 != NULL) && (B_80121220->unk_64 != NULL) && B_80121220->unk_6C_PAL(&play->msgCtx.font)) {
 
             } else {
-                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_fra_message_data_staticSegmentRomStart + font->msgOffset,
+                DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(fra_message_data_static) + font->msgOffset,
                                  font->msgLength, "../z_message_PAL.c", UNK_LINE);
             }
 #else
-            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)_fra_message_data_staticSegmentRomStart + font->msgOffset,
+            DMA_REQUEST_SYNC(MSG_BUF, (uintptr_t)WEB_ROM_SEGMENT_START(fra_message_data_static) + font->msgOffset,
                              font->msgLength, "../z_message_PAL.c", 1990);
 #endif
         }
@@ -2754,7 +2755,7 @@ void Message_OpenText(PlayState* play, u16 textId) {
     PRINTF(T("吹き出し種類＝%d\n", "Text Box Type = %d\n"), msgCtx->textBoxType);
     if (textBoxType < TEXTBOX_TYPE_NONE_BOTTOM) {
         DMA_REQUEST_SYNC(msgCtx->textboxSegment,
-                         (uintptr_t)_message_staticSegmentRomStart +
+                         (uintptr_t)WEB_ROM_SEGMENT_START(message_static) +
                              (messageStaticIndices[textBoxType] * MESSAGE_STATIC_TEX_SIZE),
                          MESSAGE_STATIC_TEX_SIZE, "../z_message_PAL.c", 2006);
         if (textBoxType == TEXTBOX_TYPE_BLACK) {
