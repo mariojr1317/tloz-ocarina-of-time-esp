@@ -56,6 +56,10 @@ on:
       - ".github/workflows/web-game-bootstrap-probe.yml"
   workflow_dispatch:
 
+concurrency:
+  group: web-game-bootstrap-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
