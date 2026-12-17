@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MACRO_RE = re.compile(
     r"^\s*#define\s+([A-Za-z_]\w*)\s+(.+?)\s*$", re.MULTILINE
 )
+IDENTIFIER_RE = re.compile(r"\b[A-Za-z_]\w*\b")
 
 
 def collect_segmented_macros(generated_root: Path) -> dict[str, str]:
@@ -52,8 +53,8 @@ def replace_extern_declarations(
     for line in lines:
         if "extern" in line and ";" in line:
             matching = [
-                name for name in macros
-                if re.search(r"\b" + re.escape(name) + r"\b", line)
+                name for name in IDENTIFIER_RE.findall(line)
+                if name in macros
             ]
             if matching:
                 # Asset headers use one-line extern declarations. Refuse to
