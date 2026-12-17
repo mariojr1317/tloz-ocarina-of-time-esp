@@ -85,6 +85,10 @@ void VisMono_DesaturateTLUT(UNUSED VisMono* this, u16* tlut) {
 }
 
 Gfx* VisMono_DesaturateDList(UNUSED VisMono* this, Gfx* gfx) {
+#if PLATFORM_WEB
+    (void)this;
+    return gfx;
+#else
     s32 y;
     s32 height = VISMONO_CFBFRAG_HEIGHT;
     u16* cfbFrag = D_0F000000;
@@ -148,9 +152,15 @@ Gfx* VisMono_DesaturateDList(UNUSED VisMono* this, Gfx* gfx) {
     gDPPipeSync(gfx++);
     gSPEndDisplayList(gfx++);
     return gfx;
+
+#endif
 }
 
 void VisMono_Draw(VisMono* this, Gfx** gfxP) {
+#if PLATFORM_WEB
+    (void)this;
+    (void)gfxP;
+#else
     Gfx* gfx = *gfxP;
     u16* tlut;
     Gfx* dList;
@@ -194,9 +204,14 @@ void VisMono_Draw(VisMono* this, Gfx** gfxP) {
     gDPPipeSync(gfx++);
 
     *gfxP = gfx;
+
+#endif
 }
 
 void VisMono_DrawOld(VisMono* this) {
+#if PLATFORM_WEB
+    (void)this;
+#else
     UNUSED_NDEBUG Gfx* dListEnd;
 
     if (this->tlut == NULL) {
@@ -209,4 +224,6 @@ void VisMono_DrawOld(VisMono* this) {
         dListEnd = VisMono_DesaturateDList(this, this->dList);
         ASSERT(dListEnd <= this->dList + VISMONO_DLSIZE, "glistp_end <= this->mono_dl + DLSIZE", "../z_vismono.c", 292);
     }
+
+#endif
 }
