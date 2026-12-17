@@ -66,6 +66,8 @@ SOURCES=(
   src/code/z_scene_table.c
   src/libc64/math64.c
   src/libc64/qrand.c
+  src/libc64/sleep.c
+  src/libultra/libc/xprintf.c
   src/libu64/logseverity_gc.c
   src/libc64/aprintf.c
   src/libu64/rcp_utils.c
@@ -88,6 +90,7 @@ SOURCES=(
   src/audio/game/sequence.c
   src/audio/game/session_config.c
   src/audio/internal/data.c
+  src/audio/internal/load.c
   src/audio/internal/thread.c
   src/libu64/debug.c
 
