@@ -49,7 +49,7 @@ def main() -> int:
         "",
         "#include <stddef.h>",
         "#include <stdint.h>",
-        "#include \\"ultra64.h\\"",
+        '#include "ultra64.h"',
         "",
         "/* Runtime VROM boundaries from the selected ROM's DMADATA table. */",
         "uintptr_t WebDmaMgr_GetVromStart(size_t index);",
@@ -66,7 +66,7 @@ def main() -> int:
     lines += ["", "#endif /* WEB_PORT_WEB_SEGMENT_SYMBOLS_H */", ""]
 
     args.header.parent.mkdir(parents=True, exist_ok=True)
-    args.header.write_text("\\n".join(lines), encoding="utf-8")
+    args.header.write_text("\n".join(lines), encoding="utf-8")
     print(
         f"Generated {len(entries)} runtime ROM-segment aliases from {args.csv}; "
         f"{len(missing)} declared segment names were absent from the CSV."
