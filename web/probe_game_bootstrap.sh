@@ -9,6 +9,7 @@ python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu-mq --prefix scen
 # Some shared scene declarations are only present in the non-MQ GC-EU config.
 python3 "${ROOT}/web/generate_asset_headers.py" --version gc-eu --prefix scenes --web-segmented-addresses --output "${OUT}/headers"
 python3 "${ROOT}/web/generate_web_asset_overrides.py" --generated-root "${OUT}/headers" --output-root "${OUT}/headers"
+python3 "${ROOT}/web/generate_web_segment_symbols.py" --csv "${ROOT}/baseroms/gc-eu-mq/segments.csv" --header "${OUT}/headers/web/port/web_segment_symbols.h"
 FLAGS=(
   -std=gnu11 -O0 -g0 -c -ffunction-sections -fdata-sections
   -D_LANGUAGE_C -DPLATFORM_N64=0 -DPLATFORM_GC=0 -DPLATFORM_IQUE=0 -DPLATFORM_WEB=1 -DWEB_PORT_EXTERNAL_AUDIO_MGR=1
