@@ -7,6 +7,7 @@ extern void* malloc(size_t size);
 extern void free(void* pointer);
 
 #include "message_data_static.h"
+#include "romfile.h"
 #include "web/port/rom_web.h"
 #include "web/port/web_message_tables.h"
 #include "web_message_config.h"
@@ -300,10 +301,17 @@ s32 WebMessage_DmaRead(uintptr_t romAddress, void* destination, size_t size) {
         size_t size;
     };
     const struct MessageRegion regions[] = {
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+        {WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_nes_message_data_static), sNesMessageData, sNesMessageSize},
+        {WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_ger_message_data_static), sGerMessageData, sGerMessageSize},
+        {WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_fra_message_data_static), sFraMessageData, sFraMessageSize},
+        {WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_staff_message_data_static), sStaffMessageData, sStaffMessageSize},
+#else
         {(uintptr_t)_nes_message_data_staticSegmentRomStart, sNesMessageData, sNesMessageSize},
         {(uintptr_t)_ger_message_data_staticSegmentRomStart, sGerMessageData, sGerMessageSize},
         {(uintptr_t)_fra_message_data_staticSegmentRomStart, sFraMessageData, sFraMessageSize},
         {(uintptr_t)_staff_message_data_staticSegmentRomStart, sStaffMessageData, sStaffMessageSize},
+#endif
     };
     size_t i;
 
