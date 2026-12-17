@@ -13,6 +13,7 @@
 
 #include "assets/textures/do_action_static/do_action_static.h"
 
+#include "romfile.h"
 void Interface_Destroy(PlayState* play) {
     Map_Destroy(play);
 }
@@ -47,7 +48,7 @@ void Interface_Init(PlayState* play) {
     parameterSize = (u32)(WebDmaMgr_GetVromEnd(WEB_ROMFILE_INDEX_parameter_static) -
                           WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_parameter_static));
 #else
-    parameterSize = (uintptr_t)_parameter_staticSegmentRomEnd - (uintptr_t)_parameter_staticSegmentRomStart;
+    parameterSize = (uintptr_t)WEB_ROM_SEGMENT_END(parameter_static) - (uintptr_t)WEB_ROM_SEGMENT_START(parameter_static);
 #endif
 
     PRINTF(T("常駐ＰＡＲＡＭＥＴＥＲセグメント=%x\n", "Permanent PARAMETER Segment = %x\n"), parameterSize);
@@ -61,7 +62,7 @@ void Interface_Init(PlayState* play) {
     DMA_REQUEST_SYNC(interfaceCtx->parameterSegment, WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_parameter_static),
                      parameterSize, "../z_construct.c", 162);
 #else
-    DMA_REQUEST_SYNC(interfaceCtx->parameterSegment, (uintptr_t)_parameter_staticSegmentRomStart, parameterSize,
+    DMA_REQUEST_SYNC(interfaceCtx->parameterSegment, (uintptr_t)WEB_ROM_SEGMENT_START(parameter_static), parameterSize,
                      "../z_construct.c", 162);
 #endif
 
@@ -93,7 +94,7 @@ void Interface_Init(PlayState* play) {
                      WebDmaMgr_GetVromStart(WEB_ROMFILE_INDEX_do_action_static) + doActionOffset,
                      2 * DO_ACTION_TEX_SIZE, "../z_construct.c", 174);
 #else
-    DMA_REQUEST_SYNC(interfaceCtx->doActionSegment, (uintptr_t)_do_action_staticSegmentRomStart + doActionOffset,
+    DMA_REQUEST_SYNC(interfaceCtx->doActionSegment, (uintptr_t)WEB_ROM_SEGMENT_START(do_action_static) + doActionOffset,
                      2 * DO_ACTION_TEX_SIZE, "../z_construct.c", 174);
 #endif
 
@@ -119,7 +120,7 @@ void Interface_Init(PlayState* play) {
                      "../z_construct.c", 178);
 #else
     DMA_REQUEST_SYNC(interfaceCtx->doActionSegment + 2 * DO_ACTION_TEX_SIZE,
-                     (uintptr_t)_do_action_staticSegmentRomStart + doActionOffset, DO_ACTION_TEX_SIZE,
+                     (uintptr_t)WEB_ROM_SEGMENT_START(do_action_static) + doActionOffset, DO_ACTION_TEX_SIZE,
                      "../z_construct.c", 178);
 #endif
 
