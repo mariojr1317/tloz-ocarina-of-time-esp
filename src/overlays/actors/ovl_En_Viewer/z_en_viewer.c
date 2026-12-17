@@ -34,6 +34,11 @@
 #include "assets/objects/object_gndd/object_gndd.h"
 #include "assets/objects/object_ganon/object_ganon.h"
 #include "assets/objects/object_opening_demo1/object_opening_demo1.h"
+#if PLATFORM_WEB
+/* Keep the original segmented matrix address; the web RSP resolves segment 1. */
+#undef D_01000000
+#define D_01000000 (*(Mtx*)(uintptr_t)0x01000000U)
+#endif
 
 #pragma increment_block_number "ntsc-1.0:128"
 
