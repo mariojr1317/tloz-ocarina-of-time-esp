@@ -34,7 +34,7 @@ def main() -> int:
     with args.csv.open(newline="", encoding="utf-8") as stream:
         for index, row in enumerate(csv.DictReader(stream)):
             name = (row.get("Name") or "").strip()
-            if name in declared and IDENTIFIER.fullmatch(name):
+            if IDENTIFIER.fullmatch(name):
                 entries.append((name, index))
 
     csv_names = {name for name, _ in entries}
@@ -53,8 +53,8 @@ def main() -> int:
     args.header.parent.mkdir(parents=True, exist_ok=True)
     args.header.write_text("\n".join(lines), encoding="utf-8")
     print(
-        f"Generated {len(entries)} compile-time ROM file indices from {args.csv}; "
-        f"{len(missing)} declared segment names were absent from this ROM version."
+        f"Generated {len(entries)} compile-time ROM file indices from all rows in {args.csv}; "
+        f"{len(missing)} linker-declared names are absent from this ROM version."
     )
     if missing:
         print("ROM version does not contain: " + ", ".join(missing))
