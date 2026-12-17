@@ -16,6 +16,7 @@
 #include "cutscene_flags.h"
 #include "debug_display.h"
 #include "dma.h"
+#include "romfile.h"
 #include "effect.h"
 #include "environment.h"
 #include "fault.h"
@@ -1553,11 +1554,29 @@ f32 func_800BFCB8(PlayState* this, MtxF* mf, Vec3f* pos) {
 
 void* Play_LoadFile(PlayState* this, RomFile* file) {
     u32 size;
+    uintptr_t vromStart;
+    uintptr_t vromEnd;
     void* allocp;
 
-    size = file->vromEnd - file->vromStart;
+#if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
+    extern s32 WebDmaMgr_ResolveRomFile(const RomFile* romFile, uintptr_t* outStart, uintptr_t* outEnd);
+    if (WebDmaMgr_ResolveRomFile(file, &vromStart, &vromEnd) != 0) {
+        return NULL;
+    }
+#else
+    vromStart = file->vromStart;
+    vromEnd = file->vromEnd;
+#endif
+
+    if (vromEnd < vromStart) {
+        return NULL;
+    }
+    size = (u32)(vromEnd - vromStart);
     allocp = GAME_STATE_ALLOC(&this->state, size, "../z_play.c", 4692);
-    DMA_REQUEST_SYNC(allocp, file->vromStart, size, "../z_play.c", 4694);
+    if (allocp == NULL || size == 0) {
+        return NULL;
+    }
+    DMA_REQUEST_SYNC(allocp, vromStart, size, "../z_play.c", 4694);
 
     return allocp;
 }
