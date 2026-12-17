@@ -57,6 +57,7 @@ def main() -> int:
         "/* Runtime VROM boundaries from the selected ROM's DMADATA table. */",
         "uintptr_t WebDmaMgr_GetVromStart(size_t index);",
         "uintptr_t WebDmaMgr_GetVromEnd(size_t index);",
+        "#define WEB_ROMFILE_INDEX_none 0xFFFFU",
         "",
     ]
     for name, index in entries:
