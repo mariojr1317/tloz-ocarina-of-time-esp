@@ -70,6 +70,10 @@ void VisZBuffer_Destroy(UNUSED VisZBuffer* this) {
 }
 
 void VisZBuffer_Draw(VisZBuffer* this, Gfx** gfxP) {
+#if PLATFORM_WEB
+    (void)this;
+    (void)gfxP;
+#else
     Gfx* gfx = *gfxP;
     STACK_PAD(s32);
     u16* tex = D_0E000000;
@@ -103,4 +107,6 @@ void VisZBuffer_Draw(VisZBuffer* this, Gfx** gfxP) {
 
     gDPPipeSync(gfx++);
     *gfxP = gfx;
+
+#endif
 }
