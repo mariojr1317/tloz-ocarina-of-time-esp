@@ -45,13 +45,22 @@ MapMarkInfo sMapMarkInfoTable[] = {
     { gMapBossIconTex, G_IM_FMT_IA, G_IM_SIZ_8b, 8, 8, 32, 32, 1 << 10, 1 << 10 },     // Boss Skull Icon
 };
 
+#if PLATFORM_WEB
+/* The map-mark data source is compiled and ROM-populated as static web data. */
+static MapMarkDataOverlay sMapMarkDataOvl = { NULL, ROM_FILE_UNSET, NULL, NULL, gMapMarkDataTable };
+#else
 static MapMarkDataOverlay sMapMarkDataOvl = {
     NULL, ROM_FILE(ovl_map_mark_data), _ovl_map_mark_dataSegmentStart, _ovl_map_mark_dataSegmentEnd, gMapMarkDataTable,
 };
+#endif
 
 static MapMarkData** sLoadedMarkDataTable;
 
 void MapMark_Init(PlayState* play) {
+#if PLATFORM_WEB
+    (void)play;
+    sLoadedMarkDataTable = gMapMarkDataTable;
+#else
     MapMarkDataOverlay* overlay = &sMapMarkDataOvl;
     u32 overlaySize = (uintptr_t)overlay->vramEnd - (uintptr_t)overlay->vramStart;
 
@@ -73,9 +82,13 @@ void MapMark_Init(PlayState* play) {
         B_80121220->unk_2C(&sLoadedMarkDataTable);
     }
 #endif
+#endif
 }
 
 void MapMark_ClearPointers(UNUSED PlayState* play) {
+#if PLATFORM_WEB
+    sLoadedMarkDataTable = NULL;
+#else
 #if PLATFORM_N64
     if ((B_80121220 != NULL) && (B_80121220->unk_30 != NULL)) {
         B_80121220->unk_30(&sLoadedMarkDataTable);
@@ -84,6 +97,7 @@ void MapMark_ClearPointers(UNUSED PlayState* play) {
 
     sMapMarkDataOvl.loadedRamAddr = NULL;
     sLoadedMarkDataTable = NULL;
+#endif
 }
 
 void MapMark_DrawForDungeon(PlayState* play) {
