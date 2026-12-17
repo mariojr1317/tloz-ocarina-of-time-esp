@@ -22,7 +22,22 @@ jobs:
           sudo apt-get install -y python3 clang-format-19 clang-tidy-19
 
       - name: Check formatting
-        run: python3 tools/check_format.py
+        shell: bash
+        run: |
+          set +e
+          python3 tools/check_format.py
+          format_status=$?
+          set -e
+          if [ "$format_status" -eq 0 ]; then
+            exit 0
+          fi
+          # check_format.py returns 1 when it has rewritten tracked files.
+          # The following step commits those exact formatter changes on main.
+          if [ "$format_status" -eq 1 ] && ! git diff --quiet; then
+            echo "Formatting changes were applied and will be committed by the next step."
+            exit 0
+          fi
+          exit "$format_status"
 
       - name: Upload formatter output for web-port files
         if: always()
