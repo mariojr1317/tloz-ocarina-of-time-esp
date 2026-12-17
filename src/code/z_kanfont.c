@@ -1,5 +1,6 @@
 #include "versions.h"
 #include "attributes.h"
+#include "romfile.h"
 #if OOT_NTSC
 #include "kanji_tex.h"
 #endif
@@ -22,7 +23,7 @@
 #if OOT_NTSC
 void Font_LoadCharWide(Font* font, u16 character, u16 codePointIndex) {
     DMA_REQUEST_SYNC(&font->charTexBuf[codePointIndex],
-                     (uintptr_t)_kanjiSegmentRomStart + KanjiTex_CodepointToOffset(character), FONT_CHAR_TEX_SIZE,
+                     (uintptr_t)WEB_ROM_SEGMENT_START(kanji) + KanjiTex_CodepointToOffset(character), FONT_CHAR_TEX_SIZE,
                      "../z_kanfont.c", UNK_LINE);
 #else
 void Font_LoadCharWide(UNUSED Font* font, UNUSED u16 character, UNUSED u16 codePointIndex) {
@@ -36,7 +37,7 @@ void Font_LoadCharWide(UNUSED Font* font, UNUSED u16 character, UNUSED u16 codeP
 void Font_LoadChar(Font* font, u8 character, u16 codePointIndex) {
     s32 offset = character * FONT_CHAR_TEX_SIZE;
 
-    DMA_REQUEST_SYNC(&font->charTexBuf[codePointIndex], (uintptr_t)_nes_font_staticSegmentRomStart + offset,
+    DMA_REQUEST_SYNC(&font->charTexBuf[codePointIndex], (uintptr_t)WEB_ROM_SEGMENT_START(nes_font_static) + offset,
                      FONT_CHAR_TEX_SIZE, "../z_kanfont.c", 93);
 }
 
@@ -44,7 +45,7 @@ void Font_LoadChar(Font* font, u8 character, u16 codePointIndex) {
 void Font_LoadCharCHN(Font* font, u16 character, u16 codePointIndex) {
     s32 offset = character * FONT_CHAR_TEX_SIZE;
 
-    DMA_REQUEST_SYNC(&font->charTexBuf[codePointIndex], (uintptr_t)_nes_font_staticSegmentRomStart + offset,
+    DMA_REQUEST_SYNC(&font->charTexBuf[codePointIndex], (uintptr_t)WEB_ROM_SEGMENT_START(nes_font_static) + offset,
                      FONT_CHAR_TEX_SIZE, "../z_kanfont.c", UNK_LINE);
 }
 #endif
@@ -56,7 +57,7 @@ void Font_LoadCharCHN(Font* font, u16 character, u16 codePointIndex) {
  */
 void Font_LoadMessageBoxIcon(Font* font, u16 icon) {
     DMA_REQUEST_SYNC(font->iconBuf,
-                     (uintptr_t)_message_staticSegmentRomStart + 4 * MESSAGE_STATIC_TEX_SIZE +
+                     (uintptr_t)WEB_ROM_SEGMENT_START(message_static) + 4 * MESSAGE_STATIC_TEX_SIZE +
                          icon * FONT_CHAR_TEX_SIZE,
                      FONT_CHAR_TEX_SIZE, "../z_kanfont.c", 100);
 }
@@ -81,7 +82,7 @@ void Font_LoadOrderedFont(Font* font) {
     font->msgOffset = _message_0xFFFC_jpn - messageDataStart;
     size = font->msgLength = _message_0xFFFD_jpn - _message_0xFFFC_jpn;
     len = (u32)size / 2;
-    DMA_REQUEST_SYNC(font->msgBufWide, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset, size,
+    DMA_REQUEST_SYNC(font->msgBufWide, (uintptr_t)WEB_ROM_SEGMENT_START(jpn_message_data_static) + font->msgOffset, size,
                      "../z_kanfont.c", UNK_LINE);
 
     PRINTF("msg_data=%x,  msg_data0=%x   jj=%x\n", font->msgOffset, font->msgLength, len);
@@ -95,7 +96,7 @@ void Font_LoadOrderedFont(Font* font) {
 
         if (font->msgBufWide[codePointIndex] != MESSAGE_WIDE_NEWLINE) {
             offset = KanjiTex_CodepointToOffset(font->msgBufWide[codePointIndex]);
-            DMA_REQUEST_SYNC(&font->fontBuf[fontBufIndex * 8], (uintptr_t)_kanjiSegmentRomStart + offset,
+            DMA_REQUEST_SYNC(&font->fontBuf[fontBufIndex * 8], (uintptr_t)WEB_ROM_SEGMENT_START(kanji) + offset,
                              FONT_CHAR_TEX_SIZE, "../z_kanfont.c", UNK_LINE);
             fontBufIndex += FONT_CHAR_TEX_SIZE / 8;
         }
@@ -112,7 +113,7 @@ void Font_LoadOrderedFont(Font* font) {
     size = font->msgLength = _message_0xFFFD_nes - _message_0xFFFC_nes;
 #endif
     len = size;
-    DMA_REQUEST_SYNC(font->msgBuf, (uintptr_t)_nes_message_data_staticSegmentRomStart + font->msgOffset, len,
+    DMA_REQUEST_SYNC(font->msgBuf, (uintptr_t)WEB_ROM_SEGMENT_START(nes_message_data_static) + font->msgOffset, len,
                      "../z_kanfont.c", 122);
 
     PRINTF("msg_data=%x,  msg_data0=%x   jj=%x\n", font->msgOffset, font->msgLength, len * 1);
@@ -128,7 +129,7 @@ void Font_LoadOrderedFont(Font* font) {
             PRINTF("nes_mes_buf[%d]=%d\n", codePointIndex, font->msgBuf[codePointIndex]);
 
             offset = (font->msgBuf[codePointIndex] - ' ') * FONT_CHAR_TEX_SIZE;
-            DMA_REQUEST_SYNC(font->fontBuf + fontBufIndex * 8, (uintptr_t)_nes_font_staticSegmentRomStart + offset,
+            DMA_REQUEST_SYNC(font->fontBuf + fontBufIndex * 8, (uintptr_t)WEB_ROM_SEGMENT_START(nes_font_static) + offset,
                              FONT_CHAR_TEX_SIZE, "../z_kanfont.c", 134);
             fontBufIndex += FONT_CHAR_TEX_SIZE / 8;
         }
@@ -138,7 +139,7 @@ void Font_LoadOrderedFont(Font* font) {
     font->msgOffset = _message_0xFFFC_jpn - messageDataStart;
     size = font->msgLength = _message_0xFFFD_jpn - _message_0xFFFC_jpn;
     len = (u32)size / 2;
-    DMA_REQUEST_SYNC(font->msgBufWide, (uintptr_t)_jpn_message_data_staticSegmentRomStart + font->msgOffset, size,
+    DMA_REQUEST_SYNC(font->msgBufWide, (uintptr_t)WEB_ROM_SEGMENT_START(jpn_message_data_static) + font->msgOffset, size,
                      "../z_kanfont.c", UNK_LINE);
 
     PRINTF("msg_data=%x,  msg_data0=%x   jj=%x\n", font->msgOffset, font->msgLength, len);
@@ -154,7 +155,7 @@ void Font_LoadOrderedFont(Font* font) {
 
         if (msgBufWide[codePointIndex] != MESSAGE_WIDE_NEWLINE) {
             offset = KanjiTex_CodepointToOffset(msgBufWide[codePointIndex]);
-            DMA_REQUEST_SYNC(&font->fontBuf[fontBufIndex * 8], (uintptr_t)_kanjiSegmentRomStart + offset,
+            DMA_REQUEST_SYNC(&font->fontBuf[fontBufIndex * 8], (uintptr_t)WEB_ROM_SEGMENT_START(kanji) + offset,
                              FONT_CHAR_TEX_SIZE, "../z_kanfont.c", UNK_LINE);
             fontBufIndex += FONT_CHAR_TEX_SIZE / 8;
         }
