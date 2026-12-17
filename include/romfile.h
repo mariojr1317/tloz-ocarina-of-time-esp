@@ -3,6 +3,12 @@
 
 #include "stdint.h"
 
+typedef struct RomFile {
+    /* 0x00 */ uintptr_t vromStart;
+    /* 0x04 */ uintptr_t vromEnd;
+} RomFile; // size = 0x8
+
+
 #if defined(WEB_PORT_HAS_SEGMENT_SYMBOLS)
 #include "web/port/web_segment_symbols.h"
 
