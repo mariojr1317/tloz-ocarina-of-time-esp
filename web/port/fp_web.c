@@ -3,10 +3,8 @@
  * word 0x7F810000. Emscripten cannot assemble the MIPS source, so expose the
  * same four data bytes through the float symbol declared by libc/math.h.
  */
-#include <stdint.h>
-
 union WebNanBits {
-    uint32_t bits;
+    unsigned int bits;
     float value;
 };
 
