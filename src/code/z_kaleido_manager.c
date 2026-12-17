@@ -55,12 +55,20 @@ void KaleidoManager_LoadOvl(KaleidoMgrOverlay* ovl) {
 }
 
 void KaleidoManager_ClearOvl(KaleidoMgrOverlay* ovl) {
+#if PLATFORM_WEB
+    ovl->offset = 0;
+    ovl->loadedRamAddr = NULL;
+    if (gKaleidoMgrCurOvl == ovl) {
+        gKaleidoMgrCurOvl = NULL;
+    }
+#else
     if (ovl->loadedRamAddr != NULL) {
         ovl->offset = 0;
         bzero(ovl->loadedRamAddr, (uintptr_t)ovl->vramEnd - (uintptr_t)ovl->vramStart);
         ovl->loadedRamAddr = NULL;
         gKaleidoMgrCurOvl = NULL;
     }
+#endif
 }
 
 void KaleidoManager_Init(PlayState* play) {
