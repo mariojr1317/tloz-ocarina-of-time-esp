@@ -68,6 +68,9 @@ SOURCES=(
   src/libc64/qrand.c
   src/libc64/sleep.c
   src/libultra/libc/xprintf.c
+  src/libultra/libc/xlitob.c
+  src/libultra/libc/xldtob.c
+  web/port/fp_web.c
   src/libu64/logseverity_gc.c
   src/libc64/aprintf.c
   src/libu64/rcp_utils.c
